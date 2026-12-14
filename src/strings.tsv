@@ -5,8 +5,10 @@ languageSession	无法保存语言偏好，本次窗口已应用所选语言。	
 system	跟随系统	跟隨系統	System default	Del sistema	Selon le système	Systemvorgabe	Padrão do sistema	システム設定	시스템 설정
 light	浅色	淺色	Light	Claro	Clair	Hell	Claro	ライト	라이트
 dark	深色	深色	Dark	Oscuro	Sombre	Dunkel	Escuro	ダーク	다크
-appTitle	Strata · 实验室服务器监控	Strata · 實驗室伺服器監控	Strata · Lab Server Monitor	Strata · Monitor de servidores del laboratorio	Strata · Supervision des serveurs du laboratoire	Strata · Laborserver-Monitor	Strata · Monitor de servidores do laboratório	Strata · 研究室サーバーモニター	Strata · 연구실 서버 모니터
-workspace	工作区	工作區	Workspace	Espacio de trabajo	Espace de travail	Arbeitsbereich	Área de trabalho	ワークスペース	작업 공간
+appTitle	GPU Trend · 性能监视器	GPU Trend · 效能監視器	GPU Trend · Performance Monitor	GPU Trend · Monitor de rendimiento	GPU Trend · Moniteur de performances	GPU Trend · Leistungsmonitor	GPU Trend · Monitor de desempenho	GPU Trend · パフォーマンス モニター	GPU Trend · 성능 모니터
+pin	置顶小窗 (Ctrl+M)	置頂小視窗 (Ctrl+M)	Pin compact view (Ctrl+M)	Fijar vista compacta (Ctrl+M)	Épingler la vue compacte (Ctrl+M)	Kompaktansicht anheften (Ctrl+M)	Fixar visualização compacta (Ctrl+M)	コンパクト表示を最前面に固定 (Ctrl+M)	작은 창을 맨 위에 고정 (Ctrl+M)
+expand	返回完整窗口 (Esc)	回到完整視窗 (Esc)	Restore full window (Esc)	Restaurar ventana (Esc)	Rétablir la fenêtre (Esc)	Fenster wiederherstellen (Esc)	Restaurar janela (Esc)	通常表示に戻す (Esc)	전체 창으로 돌아가기 (Esc)
+nextGpu	切换到下一张 GPU	切換至下一張 GPU	Next GPU	Siguiente GPU	GPU suivant	Nächste GPU	Próxima GPU	次の GPU	다음 GPU
 switchServer	切换服务器	切換伺服器	Switch server	Cambiar servidor	Changer de serveur	Server wechseln	Trocar servidor	サーバー切替	서버 전환
 settings	连接设置	連線設定	Connection settings	Ajustes de conexión	Paramètres de connexion	Verbindungseinstellungen	Configurar conexão	接続設定	연결 설정
 pause	暂停	暫停	Pause	Pausar	Pause	Pausieren	Pausar	一時停止	일시 정지
@@ -19,9 +21,8 @@ editConnection	编辑连接	編輯連線	Edit connection	Editar conexión	Modifi
 import	导入配置	匯入設定	Import profiles	Importar perfiles	Importer des profils	Profile importieren	Importar perfis	設定をインポート	설정 가져오기
 export	导出配置	匯出設定	Export profiles	Exportar perfiles	Exporter les profils	Profile exportieren	Exportar perfis	設定をエクスポート	설정 내보내기
 connections	服务器连接	伺服器連線	Connections	Conexiones	Connexions	Verbindungen	Conexões	サーバー接続	서버 연결
-overview	资源总览	資源總覽	Overview	Resumen	Vue d’ensemble	Übersicht	Visão geral	リソース概要	리소스 개요
-welcome	连接第一台服务器	連線到第一台伺服器	Connect your first server	Conecta tu primer servidor	Connectez votre premier serveur	Ersten Server verbinden	Conecte seu primeiro servidor	最初のサーバーに接続	첫 서버에 연결
-welcomeHint	连接后即可查看 GPU、系统资源与实验进程。	連線後即可查看 GPU、系統資源與實驗程序。	Connect to view GPUs, system resources and experiment processes.	Conéctate para ver las GPU, los recursos del sistema y los procesos de tus experimentos.	Suivez les GPU, les ressources système et les processus de vos expériences après connexion.	Nach dem Verbinden sehen Sie GPUs, Systemressourcen und Experimentprozesse.	Conecte-se para ver GPUs, recursos do sistema e processos dos experimentos.	接続すると GPU、システムリソース、実験のプロセスを確認できます。	연결하면 GPU, 시스템 리소스와 실험 프로세스를 확인할 수 있습니다.
+welcome	开始监控	開始監控	Start monitoring	Iniciar monitorización	Démarrer la surveillance	Überwachung starten	Iniciar monitoramento	モニタリングを開始	모니터링 시작
+welcomeHint	导入服务器配置，或直接查看本机性能。	匯入伺服器設定，或直接查看本機效能。	Import server profiles or monitor this PC directly.	Importa perfiles de servidor o supervisa este equipo.	Importez des profils ou surveillez directement ce PC.	Serverprofile importieren oder diesen PC überwachen.	Importe perfis de servidor ou monitore este PC.	サーバー設定を取り込むか、この PC を直接監視します。	서버 설정을 가져오거나 이 PC를 바로 모니터링하세요.
 importServers	导入服务器配置	匯入伺服器設定	Import server profiles	Importar perfiles de servidor	Importer des profils de serveur	Serverprofile importieren	Importar perfis de servidor	サーバー設定をインポート	서버 설정 가져오기
 dropHint	拖入 TXT 配置文件或 servers.json，也可以从电脑中选择。	拖入 TXT 設定檔或 servers.json，也可以從電腦中選取。	Drop a TXT profile list or servers.json here, or choose a file.	Arrastra un archivo TXT de perfiles o servers.json aquí, o elige un archivo.	Déposez un fichier TXT de profils ou servers.json ici, ou choisissez un fichier.	TXT-Profilliste oder servers.json hier ablegen oder eine Datei auswählen.	Arraste um arquivo TXT de perfis ou servers.json para cá ou escolha um arquivo.	設定の TXT ファイルか servers.json をドロップするか、ファイルを選択してください。	설정 TXT 파일이나 servers.json을 끌어 놓거나 파일을 선택하세요.
 chooseFile	选择配置文件	選擇設定檔	Choose file	Elegir archivo	Choisir un fichier	Datei auswählen	Escolher arquivo	ファイルを選択	파일 선택
@@ -95,6 +96,12 @@ daysHours	{0} 天 {1} 小时	{0} 天 {1} 小時	{0} d {1} h	{0} d {1} h	{0} j {1
 hoursMins	{0} 小时 {1} 分	{0} 小時 {1} 分	{0} h {1} min	{0} h {1} min	{0} h {1} min	{0} Std. {1} Min.	{0} h {1} min	{0}時間 {1}分	{0}시간 {1}분
 minutes	{0} 分	{0} 分	{0} min	{0} min	{0} min	{0} Min.	{0} min	{0}分	{0}분
 seconds	{0} 秒	{0} 秒	{0} s	{0} s	{0} s	{0} Sek.	{0} s	{0}秒	{0}초
+utilHint	GPU 利用率表示采样期间至少有一个计算内核在执行的时间占比。	GPU 使用率代表取樣期間至少有一個運算核心程式執行的時間比例。	Percentage of the sample period during which at least one GPU kernel was running.	Porcentaje del tiempo de muestreo en que se ejecutó al menos un kernel de GPU.	Part de la période d’échantillonnage durant laquelle un noyau GPU au moins était actif.	Zeitanteil des Messintervalls, in dem mindestens ein GPU-Kernel aktiv war.	Percentual do intervalo amostrado com pelo menos um kernel da GPU em execução.	サンプリング区間内に 1 つ以上の GPU カーネルが実行されていた時間の割合です。	측정 시간 중 GPU 커널이 하나 이상 실행된 시간의 비율입니다.
+freeVram	可用显存 {0}	可用顯示記憶體 {0}	{0} VRAM free	{0} de VRAM disponible	VRAM disponible : {0}	{0} VRAM frei	{0} de VRAM livre	空き VRAM {0}	사용 가능 VRAM {0}
+seeGpuJobs	查看这张卡上的实验进程	檢視這張卡上的實驗程序	View processes on this GPU	Ver procesos en esta GPU	Voir les processus de ce GPU	Prozesse auf dieser GPU anzeigen	Ver processos nesta GPU	この GPU のプロセスを表示	이 GPU의 프로세스 보기
+filterGpu	仅显示使用 GPU {0} 的记录	只顯示使用 GPU {0} 的項目	Show only activity on GPU {0}	Mostrar solo la actividad de GPU {0}	Afficher uniquement l’activité du GPU {0}	Nur Aktivität auf GPU {0} anzeigen	Mostrar apenas a atividade na GPU {0}	GPU {0} の使用状況だけを表示	GPU {0} 사용 내역만 표시
+allGpus	取消 GPU 筛选，显示全部	清除 GPU 篩選，顯示全部	Clear GPU filter and show all	Quitar el filtro de GPU y mostrar todo	Effacer le filtre GPU et tout afficher	GPU-Filter entfernen und alle anzeigen	Remover filtro de GPU e mostrar tudo	GPU フィルターを解除してすべて表示	GPU 필터를 해제하고 모두 표시
+copyCommand	复制启动命令	複製啟動命令	Copy command	Copiar comando	Copier la commande	Befehl kopieren	Copiar comando	コマンドをコピー	명령 복사
 gpuMonitor	GPU 监控	GPU 監控	GPU monitor	Monitor de GPU	Suivi GPU	GPU-Monitor	Monitor de GPU	GPU モニター	GPU 모니터
 utilization	利用率	使用率	Utilization	Utilización	Utilisation	Auslastung	Utilização	使用率	사용률
 compute	计算	運算	Compute	Cómputo	Calcul	Rechenlast	Cálculo	演算	연산

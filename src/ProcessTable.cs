@@ -5,6 +5,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Automation;
+using System.Windows.Input;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using static LabMon.Ui;
 
 namespace LabMon
@@ -19,9 +22,10 @@ namespace LabMon
     sealed class ProcessTable : StackPanel
     {
         static readonly double[] Widths = { 1.8, .95, 1.05, .8, 1.05, .65, 1 };
-        readonly Button users, processes, previous, next, back;
+        readonly Button users, processes, previous, next, back, deviceFilter;
+        int? gpu;
         readonly Button[] columns = new Button[Widths.Length];
-        readonly TextBox filter = new TextBox { MinHeight = 30, Padding = new Thickness(6, 3, 6, 3), MaxLength = 200 };
+        readonly TextBox filter = new TextBox { MinHeight = 31, Padding = new Thickness(26, 3, 6, 3), MaxLength = 200 };
         readonly TextBlock placeholder = Text("", 12, "Muted"), count = Text("", 12, "Muted");
         readonly TextBlock empty = Text("", 13, "Muted"), position = Text("", 12, "Muted");
         readonly Grid header = Line();
@@ -29,26 +33,42 @@ namespace LabMon
         readonly Dictionary<string, Grid> rows = new Dictionary<string, Grid>();
         List<Usage> items = new List<Usage>();
         Snapshot snapshot;
-        readonly DashboardState view;
+        DashboardState view;
         UsageListState ListState => view.CurrentList;
         bool compact, narrow;
 
-        public ProcessTable(DashboardState view)
+        public ProcessTable()
         {
-            this.view = view;
             users = Button("users", () => Mode(true, null));
             processes = Button("processes", () => Mode(false, null));
-            var tabs = Row(users, processes.Gap(3), count.Gap(8));
+            var modes = Box(Row(users, processes.Gap(2)), "Soft", 9, 2);
+            var tabs = Row(modes, count.Gap(9));
+            deviceFilter = Button("", () => {
+                view.OnlyGpu = !view.OnlyGpu;
+                ListState.Page = 0;
+                ShowFilter();
+                Refresh();
+            });
+            deviceFilter.Padding = new Thickness(9, 4, 9, 4);
             var search = new Grid { Width = 142, HorizontalAlignment = HorizontalAlignment.Left };
             search.Children.Add(filter);
-            search.Children.Add(placeholder.Gap(9));
+            search.Children.Add(Icon("search", 14, "Muted").AlignLeft().Gap(8));
+            search.Children.Add(placeholder.Gap(28));
+            var tools = Row(deviceFilter.Gap(0, 0, 6), search);
+            filter.PreviewKeyDown += (_, e) => {
+                if (e.Key != Key.Escape) return;
+                if (filter.Text.Length > 0) filter.Clear();
+                else if (view.Owner != null) Mode(true, null);
+                else Keyboard.ClearFocus();
+                e.Handled = true;
+            };
             placeholder.IsHitTestVisible = false;
             filter.TextChanged += (_, __) => {
                 var list = ListState;
                 if (list.Query == filter.Text) return;
                 list.Query = filter.Text; list.Page = 0; list.Expanded = null; Refresh();
             };
-            var toolbar = Pair(tabs, search);
+            var toolbar = Pair(tabs, tools);
             toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Children.Add(toolbar.Gap(0, 0, 0, 7));
@@ -81,10 +101,11 @@ namespace LabMon
             panel.Children.Add(pager);
             Children.Add(Box(panel, "Surface", 10, 7, "Line"));
             SizeChanged += (_, e) => {
-                bool stackSearch = ActualWidth < 500;
-                Grid.SetRow(search, stackSearch ? 1 : 0);
-                Grid.SetColumn(search, stackSearch ? 0 : 1);
-                search.Margin = new Thickness(0, stackSearch ? 5 : 0, 0, 0);
+                bool stackSearch = ActualWidth < 590;
+                Grid.SetRow(tools, stackSearch ? 1 : 0);
+                Grid.SetColumn(tools, stackSearch ? 0 : 1);
+                tools.HorizontalAlignment = stackSearch ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                tools.Margin = new Thickness(0, stackSearch ? 6 : 0, 0, 0);
                 bool twoLines = ActualWidth < 440, shortTable = ActualWidth < 660;
                 if (twoLines == compact && shortTable == narrow && e.PreviousSize.Width > 0) return;
                 compact = twoLines; narrow = shortTable;
@@ -92,6 +113,15 @@ namespace LabMon
                 foreach (var row in rows.Values) LayoutLine(row, false);
                 Refresh();
             };
+        }
+
+        public void Attach(DashboardState state)
+        {
+            view = state;
+            snapshot = null;
+            gpu = null;
+            rows.Clear();
+            body.Children.Clear();
             ShowMode();
         }
 
@@ -133,8 +163,8 @@ namespace LabMon
 
         void ShowMode()
         {
-            Color(users, Control.BackgroundProperty, view.ByUser ? "Selected" : "Surface");
-            Color(processes, Control.BackgroundProperty, view.ByUser ? "Surface" : "Selected");
+            Color(users, Control.BackgroundProperty, view.ByUser ? "Surface" : "Soft");
+            Color(processes, Control.BackgroundProperty, view.ByUser ? "Soft" : "Surface");
             UpdateLabels();
             filter.Text = ListState.Query;
             Refresh();
@@ -151,11 +181,53 @@ namespace LabMon
                 Tip(back, T("backUsers"));
             }
             UpdateHeadings();
+            ShowFilter();
         }
 
-        public void Update(Snapshot value)
+        public void FocusSearch()
         {
-            snapshot = value; items = Usage.Processes(value); Refresh();
+            filter.BringIntoView();
+            filter.Focus();
+            filter.SelectAll();
+        }
+
+        void ShowFilter()
+        {
+            deviceFilter.Visibility = gpu.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            if (!gpu.HasValue) return;
+            string tint = view.OnlyGpu ? "OnAccent" : "Sub";
+            deviceFilter.Content = Row(Icon(view.OnlyGpu ? "close" : "filter", 14, tint), Text("GPU " + gpu, 12, tint, true).Gap(5));
+            Color(deviceFilter, Control.BackgroundProperty, view.OnlyGpu ? "Accent" : "Surface");
+            Tip(deviceFilter, view.OnlyGpu ? T("allGpus") : T("filterGpu", gpu));
+        }
+
+        public void SetGpu(int? id)
+        {
+            if (gpu.HasValue && view.OnlyGpu) ListState.Page = 0;
+            gpu = id;
+            ShowFilter();
+            Refresh();
+        }
+
+        public void ShowGpuJobs()
+        {
+            view.OnlyGpu = true;
+            view.ByUser = false;
+            view.Owner = null;
+            view.UserJobs = null;
+            ListState.Query = "";
+            ListState.Page = 0;
+            ShowMode();
+            UpdateLayout();
+            BringIntoView();
+        }
+
+        public void Update(Snapshot value, int? id)
+        {
+            snapshot = value;
+            items = Usage.Processes(value);
+            if (gpu != id) SetGpu(id);
+            else Refresh();
         }
 
         IComparable SortValue(Usage row)
@@ -193,7 +265,10 @@ namespace LabMon
             string q = state.Query.Trim(), userFilter = view.Owner;
             bool byUser = view.ByUser;
             placeholder.Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            IEnumerable<Usage> list = byUser ? Usage.Users(items) : items.Where(x => userFilter == null || x.User == userFilter);
+            IEnumerable<Usage> list = items;
+            if (view.OnlyGpu && gpu.HasValue) list = list.Where(x => x.Device == gpu);
+            if (byUser) list = Usage.Users(list);
+            else if (userFilter != null) list = list.Where(x => x.User == userFilter);
             var keyed = list.Where(x => q.Length == 0 || (byUser ? x.Name : x.Pid + " " + x.Name + " " + x.User + " " + x.Command)
                 .IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).Select(x => new { Item = x, Value = SortValue(x) });
             var ranked = keyed.OrderBy(x => x.Value == null);
@@ -241,14 +316,34 @@ namespace LabMon
             };
             Add(row, entity);
             for (int i = 1; i < Widths.Length; i++) Add(row, Text("", 13, i == 2 ? "Ink" : "Sub").Gap(5, 4, 2, 4), i);
-            var detail = Text("", 12, "Sub");
-            detail.TextWrapping = TextWrapping.Wrap; detail.TextTrimming = TextTrimming.None;
-            Add(row, detail.Gap(5, 3, 5, 9), 0, 2); Grid.SetColumnSpan(detail, Widths.Length);
+            if (!view.ByUser) AddDetails(row, entity);
             var rule = Box(null, "Line", 0);
             rule.Height = 1; rule.VerticalAlignment = VerticalAlignment.Bottom; rule.IsHitTestVisible = false;
             Add(row, rule); Grid.SetColumnSpan(rule, Widths.Length); Grid.SetRowSpan(rule, 3);
             LayoutLine(row, false);
             return row;
+        }
+
+        static void AddDetails(Grid row, Button entity)
+        {
+            var detail = Text("", 12, "Sub");
+            detail.TextWrapping = TextWrapping.Wrap;
+            detail.TextTrimming = TextTrimming.None;
+            var copy = Button("", null, "copy", "Soft", "Sub");
+            copy.Click += async (_, __) => {
+                var item = (Usage)entity.Tag;
+                try { Clipboard.SetText(item.Command ?? item.Name); copy.Content = Icon("check", 16, "Accent"); }
+                catch (ExternalException) { copy.Content = Icon("close", 16, "Danger"); }
+                await Task.Delay(1400);
+                copy.Content = Icon("copy", 16, "Sub");
+            };
+            copy.Padding = new Thickness(6);
+            copy.VerticalAlignment = VerticalAlignment.Top;
+            Bind(copy, ToolTipProperty, "copyCommand");
+            Bind(copy, AutomationProperties.NameProperty, "copyCommand");
+            var info = Pair(detail.Gap(5, 3, 10, 9), copy.Gap(0, 3, 5, 5));
+            Add(row, info, 0, 2);
+            Grid.SetColumnSpan(info, Widths.Length);
         }
 
         void Fill(Grid row, Usage item)
@@ -269,10 +364,11 @@ namespace LabMon
                 item.Cards == "—" ? T("noContext") : T(snapshot?.ProbeStatus ?? "noSm");
             if (snapshot != null)
                 ((FrameworkElement)row.Children[4]).ToolTip = Usage.Size(item.Ram) + " · " + T("ramShare", Usage.Percent(item.Ram * 100 / snapshot.mem.total));
-            var d = (TextBlock)row.Children[Widths.Length];
-            d.Visibility = ListState.Expanded == item.Key && !byUser ? Visibility.Visible : Visibility.Collapsed;
-            if (d.Visibility == Visibility.Visible)
-                d.Text = (item.User.Length == 0 ? T("unknownUser") : item.User) + "  ·  PID " + item.Pid + "  ·  GPU " + item.Cards +
+            if (byUser) return;
+            var info = (Grid)row.Children[Widths.Length];
+            info.Visibility = ListState.Expanded == item.Key ? Visibility.Visible : Visibility.Collapsed;
+            if (info.Visibility == Visibility.Visible)
+                ((TextBlock)info.Children[0]).Text = (item.User.Length == 0 ? T("unknownUser") : item.User) + "  ·  PID " + item.Pid + "  ·  GPU " + item.Cards +
                     "  ·  " + T("bandwidth", Usage.Percent(item.Bandwidth)) + (item.Uptime.HasValue ? "  ·  " + T("uptime", Fmt.Up(item.Uptime.Value)) : "") +
                     "\n" + (item.Command ?? item.Name);
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, request-driven Linux telemetry for Strata."""
+"""Read-only, request-driven Linux telemetry for GPU Trend."""
 import argparse
 import csv
 import getpass
@@ -305,7 +305,7 @@ class Feed:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Strata"
+    server_version = "GPUTrend"
     sys_version = ""
 
     def log_message(self, *_):
@@ -321,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
         if status == 401:
-            self.send_header("WWW-Authenticate", 'Bearer realm="Strata"')
+            self.send_header("WWW-Authenticate", 'Bearer realm="GPU Trend"')
         self.end_headers()
         self.wfile.write(body)
 
@@ -352,7 +352,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Strata · Linux 只读监控采集端")
+    parser = argparse.ArgumentParser(description="GPU Trend · Linux 只读监控采集端")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--token", default=os.environ.get("LABMON_TOKEN", ""))
@@ -398,7 +398,7 @@ def main():
         signal.signal(signal.SIGINT, stop)
         signal.signal(signal.SIGTERM, stop)
         server.timeout = .5
-        print("Strata 采集端已就绪，按 Ctrl+C 退出。", flush=True)
+        print("GPU Trend 采集端已就绪，按 Ctrl+C 退出。", flush=True)
         while not stopping.is_set():
             server.handle_request()
         server.feed.sampler.gpus.close()

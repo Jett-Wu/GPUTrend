@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="248" viewBox="0 0 1200 248" role="img" aria-labelledby="title desc">
-  <title id="title">Strata</title>
-  <desc id="desc">Strata's three-layer mark beside a blue relief built from a sequence of telemetry curves.</desc>
+  <title id="title">GPU Trend</title>
+  <desc id="desc">A G-shaped gauge alongside a series of GPU activity curves.</desc>
   <defs>
     <linearGradient id="field" x2="1" y2=".42" gradientUnits="objectBoundingBox">
       <stop stop-color="#151c2a"/><stop offset=".58" stop-color="#19263a"/><stop offset="1" stop-color="#203047"/>
@@ -96,8 +96,8 @@
       <path d="M532.0,163.0Q542.6,164.2 553.3,165.5Q564.0,166.8 574.6,168.0Q585.2,169.2 595.9,170.5Q606.5,171.8 617.2,173.0Q627.9,174.2 638.5,175.5Q649.1,176.8 659.8,178.0Q670.5,179.2 681.1,180.5Q691.8,181.8 702.4,183.0Q713.0,184.2 723.7,185.5Q734.4,186.8 745.0,188.0Q755.6,189.2 766.3,190.5Q777.0,191.8 787.6,193.0Q798.2,194.2 808.9,195.5Q819.5,196.8 830.2,198.0Q840.8,199.2 851.5,200.5Q862.2,201.8 872.8,203.0Q883.5,204.2 894.1,205.5Q904.8,206.8 915.4,208.0Q926.0,209.2 936.7,210.5Q947.3,211.8 958.0,213.0" fill="none" stroke="url(#edge)" stroke-opacity=".77" stroke-width="1.05"/>
     </g>
     <g fill="#f3f5fb">
-      <path transform="translate(55 80) scale(1.82)" d="M7 17H10C14.4 17 17.2 14.4 20.5 10.9C24.6 6.5 28 4 34.5 4H45L41.5 10.4H34.5C30.4 10.4 28 12.2 24.5 16C20.1 20.7 16.4 23.4 10 23.4H3.5Z M7 27H10C14.4 27 17.2 24.4 20.5 20.9C24.6 16.5 28 14 34.5 14H44L40.5 20.4H34.5C30.4 20.4 28 22.2 24.5 26C20.1 30.7 16.4 33.4 10 33.4H3.5Z M7 37H10C14.4 37 17.2 34.4 20.5 30.9C24.6 26.5 28 24 34.5 24H43L39.5 30.4H34.5C30.4 30.4 28 32.2 24.5 36C20.1 40.7 16.4 43.4 10 43.4H3.5Z"/>
-      <text x="155" y="157" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="600" font-size="97" letter-spacing="-4.8">Strata</text>
+      <path fill="#A4B9FF" transform="translate(49 85) scale(1.63)" d="M35.5 6.5A21 21 0 1 0 45 24V21H35L28 29H36A13 13 0 1 1 30 12.5Z M18 22L43 7L25 28.2A4.7 4.7 0 1 1 18 22Z"/>
+      <text x="142" y="148" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="600" font-size="68" letter-spacing="-2.7">GPU Trend</text>
     </g>
   </g>
 </svg>

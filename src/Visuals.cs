@@ -22,7 +22,7 @@ namespace LabMon
         public static readonly Geometry Logo;
         static Ui()
         {
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Strata.Logo"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("GPUTrend.Logo"))
                 Logo = Geometry.Parse(XDocument.Load(stream).Root.Elements().Single().Attribute("d").Value);
             Logo.Freeze();
             string[] shapes = {
@@ -38,6 +38,15 @@ namespace LabMon
                 "memory|M2.5,6 H21.5 V17 H2.5 Z M6,9 V13 M10,9 V13 M14,9 V13 M18,9 V13 M6,17 V20 M10,17 V20 M14,17 V20 M18,17 V20",
                 "network|M7,20 V4 M3,8 L7,4 11,8 M17,4 V20 M13,16 L17,20 21,16",
                 "pulse|M2,13 H7 L10,5 14,19 17,11 H22",
+                "pin|M3,4 H21 V20 H3 Z M12,10 H17 V16 H12 Z",
+                "expand|M4,10 V4 H10 M14,4 H20 V10 M20,14 V20 H14 M10,20 H4 V14",
+                "check|M4,12 L10,18 20,6",
+                "copy|M8,8 H21 V21 H8 Z M15,5 V3 H3 V15 H5",
+                "filter|M3,5 H21 L14,13 V19 L10,21 V13 Z",
+                "close|M6,6 L18,18 M18,6 L6,18",
+                "search|M17,17 L22,22 M18,10.5 A7.5,7.5 0 1 1 3,10.5 A7.5,7.5 0 1 1 18,10.5",
+                "temperature|M10,14 V5 A3,3 0 1 1 16,5 V14 A5,5 0 1 1 10,14 M13,10 V18",
+                "bolt|M13,2 L4,14 H11 L10,22 20,9 H13 Z",
                 "refresh|M20,10 A8,8 0 1 0 20,15 M20,3 V10 H13"
             };
             foreach (string pair in shapes)
@@ -62,30 +71,30 @@ namespace LabMon
             Dark = value == "dark" || (value != "light" && Convert.ToInt32(Registry.GetValue(
                 @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) ?? 1) == 0);
             void Set(string key, string light, string dark) => Application.Current.Resources[key] = Paint(Dark ? dark : light);
-            Set("Canvas",     "#F5F7FA", "#17171A");
-            Set("Sidebar",    "#FBFCFD", "#1C1C20");
-            Set("Surface",    "#FFFFFF", "#232328");
-            Set("Ink",        "#263246", "#F3F2F4");
-            Set("Sub",        "#49596C", "#C4C2CA");
-            Set("Muted",      "#5B6B7D", "#AAA8B2");
-            Set("Line",       "#D8DFE8", "#3B3B41");
-            Set("Soft",       "#EDF1F5", "#303035");
-            Set("Selected",   "#E4ECF8", "#34313F");
-            Set("Accent",     "#405F94", "#BDB3EE");
-            Set("OnAccent",   "#FFFFFF", "#262232");
-            Set("Hover",      "#64768D", "#BBB9C7");
-            Set("Network",    "#417579", "#93B9D1");
-            Set("Memory",     "#806178", "#D7B48D");
+            Set("Canvas",     "#F6F8FC", "#12151D");
+            Set("Sidebar",    "#EEF2F8", "#181C26");
+            Set("Surface",    "#FFFFFF", "#1B202B");
+            Set("Ink",        "#1C2941", "#F2F4FA");
+            Set("Sub",        "#455675", "#C2CBDB");
+            Set("Muted",      "#586986", "#99A7BF");
+            Set("Line",       "#D9E1EE", "#303849");
+            Set("Soft",       "#EFF3F8", "#252C3A");
+            Set("Selected",   "#DDE5FD", "#293553");
+            Set("Accent",     "#374FAE", "#ABBDFF");
+            Set("OnAccent",   "#FFFFFF", "#192447");
+            Set("Hover",      "#6682BF", "#ADC0F8");
+            Set("Network",    "#216E84", "#7BCDE0");
+            Set("Memory",     "#975420", "#F0B981");
             Set("Danger",     "#A2474C", "#EDACA5");
             Set("AlertFill",  "#F9EDEE", "#453333");
-            Set("Online",     "#347555", "#85C7A3");
-            Set("HeroSurface","#EAF0F8", "#27282E");
-            Set("HeroInk",    "#263246", "#F7F6F9");
-            Set("HeroSub",    "#4C5A6E", "#C1C0CA");
-            Set("HeroLine",   "#CCD7E5", "#49494F");
-            Set("HeroGrid",   "#BECCDC", "#53535C");
-            Set("HeroCompute","#405F94", "#B7ACF1");
-            Set("HeroMemory", "#806178", "#BCA483");
+            Set("Online",     "#237151", "#81CBA8");
+            Set("HeroSurface","#F1F5FF", "#1D2536");
+            Set("HeroInk",    "#1B2A48", "#F5F7FF");
+            Set("HeroSub",    "#475A79", "#BFCCE2");
+            Set("HeroLine",   "#D4DEEF", "#354159");
+            Set("HeroGrid",   "#B9C9E3", "#43506B");
+            Set("HeroCompute","#405DCB", "#9FB6FF");
+            Set("HeroMemory", "#A15620", "#F0B981");
         }
         public static TextBlock Text(string value, double size = 14, string color = "Ink", bool bold = false)
         {
@@ -155,7 +164,7 @@ namespace LabMon
         public static Button Button(string label, Action action, string glyph = null, string bg = null, string fg = "Ink", bool border = false)
         {
             var b = new Button { MinHeight = 31 };
-            SetButtonContent(b, label, glyph, fg);
+            if (label.Length > 0 || glyph != null) SetButtonContent(b, label, glyph, fg);
             if (bg != null)
                 Color(b, Control.BackgroundProperty, bg);
             if (border)
@@ -165,7 +174,11 @@ namespace LabMon
             return b;
         }
         public static void Tip(FrameworkElement e, string tip)
-        { e.ToolTip = tip; AutomationProperties.SetName(e, tip); }
+        {
+            if (Equals(e.ToolTip, tip)) return;
+            e.ToolTip = tip;
+            AutomationProperties.SetName(e, tip);
+        }
         public static Grid Pair(UIElement left, UIElement right)
         {
             var g = new Grid();
@@ -228,95 +241,139 @@ namespace LabMon
         public Reading(double time, double value) { Time = time; Value = value; }
     }
 
-    sealed class Trend : FrameworkElement
+    sealed class Gauge : FrameworkElement
     {
-        public IReadOnlyList<Reading> Primary, Secondary;
-        public string Tint = "Accent", Other = "Muted";
-        public bool Hero;
-        public double Limit = 100;
-        readonly TranslateTransform slide = new TranslateTransform();
-        double end;
-        public double End
+        double? value;
+        public double? Value
         {
-            get => end;
-            set
-            {
-                double step = value - end;
-                if (end > 0 && step > 0 && step <= 3.5 && IsVisible && ActualWidth > 7 && SystemParameters.ClientAreaAnimation)
-                {
-                    double offset = (ActualWidth - 7) * step / 60;
-                    slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(offset, 0, TimeSpan.FromMilliseconds(180))
-                    { FillBehavior = FillBehavior.Stop, DecelerationRatio = .6 });
-                }
-                end = value;
-            }
+            set { if (this.value != value) { this.value = value; InvalidateVisual(); } }
         }
         protected override void OnRender(DrawingContext dc)
         {
+            const double start = .75 * Math.PI, length = 1.5 * Math.PI;
+            double r = ActualWidth / 2;
+            Point At(double angle) => new Point(r + (r - 5) * Math.Cos(angle), r + (r - 5) * Math.Sin(angle));
+            void Arc(double fraction, string tint)
+            {
+                if (fraction <= 0) return;
+                double sweep = length * Math.Min(1, fraction);
+                var path = new StreamGeometry();
+                using (var ctx = path.Open())
+                {
+                    ctx.BeginFigure(At(start), false, false);
+                    ctx.ArcTo(At(start + sweep), new Size(r - 5, r - 5), 0, sweep > Math.PI, SweepDirection.Clockwise, true, false);
+                }
+                var pen = new Pen(Ui.Brush(tint), 7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                dc.DrawGeometry(null, pen, path);
+            }
+            Arc(1, "HeroLine");
+            Arc(value.GetValueOrDefault() / 100, "HeroCompute");
+        }
+    }
+
+    sealed class Trend : FrameworkElement
+    {
+        IReadOnlyList<Reading> primary, secondary;
+        public string Tint = "Accent", Other = "Muted";
+        public bool Hero, Mini;
+        public double? CursorTime;
+        public double End { get; private set; }
+        double limit, maxGap;
+        TranslateTransform slide;
+
+        public void Update(History data, IReadOnlyList<Reading> values, IReadOnlyList<Reading> other = null, double scale = 100)
+        {
+            double step = data.End - End;
+            if (primary != values) slide = null;
+            else if (Hero && !CursorTime.HasValue && step > 0 && step <= 3.5 && IsVisible &&
+                ActualWidth > 7 && SystemParameters.ClientAreaAnimation && Window.GetWindow(this)?.IsActive == true)
+            {
+                double offset = (ActualWidth - 7) * step / 60;
+                if (slide == null) slide = new TranslateTransform();
+                slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(offset, 0, TimeSpan.FromMilliseconds(135))
+                { FillBehavior = FillBehavior.Stop, DecelerationRatio = .6 });
+            }
+            primary = values;
+            secondary = other;
+            limit = scale;
+            maxGap = Math.Max(3.5, data.Latest.interval * 2.5);
+            End = data.End;
+            InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
             double w = ActualWidth, h = ActualHeight;
-            if (w < 4 || h < 4)
-                return;
-            var rect = new Rect(0, 0, w, h);
-            dc.PushClip(new RectangleGeometry(rect));
-            double left = 3, right = w - 4, top = 5, bottom = h - 5;
+            if (w < 8 || h < 10) return;
+            var bounds = new Rect(0, 0, w, h);
+            dc.PushClip(new RectangleGeometry(bounds));
+            if (!Mini) dc.DrawRectangle(Brushes.Transparent, null, bounds);
+            double top = Mini ? 2 : 5, bottom = h - top;
+            double X(double time) => w - 4 - (End - time) * (w - 7) / 60;
             if (Hero)
             {
-                var grid = new Pen(Ui.Brush("HeroGrid"), .7) { DashStyle = new DashStyle(new[] { 2.0, 5.0 }, 0) };
+                var grid = new Pen(Ui.Brush("HeroGrid"), .85) { DashStyle = DashStyles.Dot };
                 for (int i = 0; i < 3; i++)
-                { double y = top + (bottom - top) * i / 2; dc.DrawLine(grid, new Point(left, y), new Point(right, y)); }
-            }
-            Action<IReadOnlyList<Reading>, string, bool> draw = (data, key, fill) =>
-            {
-                if (data == null || data.Count == 0)
-                    return;
-                var brush = Ui.Brush(key);
-                var points = new List<Point>();
-                Action flush = () =>
                 {
-                    if (points.Count == 0)
-                        return;
-                    var line = new StreamGeometry();
-                    using (var path = line.Open())
-                    { path.BeginFigure(points[0], false, false); path.PolyLineTo(points.Skip(1).ToArray(), true, false); }
-                    if (fill && points.Count > 1)
-                    {
-                        var area = new StreamGeometry();
-                        using (var path = area.Open())
-                        { path.BeginFigure(new Point(points[0].X, bottom), true, true); path.PolyLineTo(points, true, false); path.LineTo(new Point(points[points.Count - 1].X, bottom), false, false); }
-                        var c = brush.Color;
-                        var gradient = new LinearGradientBrush(System.Windows.Media.Color.FromArgb((byte)(Hero ? 60 : 38), c.R, c.G, c.B), System.Windows.Media.Color.FromArgb(0, c.R, c.G, c.B), 90);
-                        dc.DrawGeometry(gradient, null, area);
-                    }
-                    var pen = new Pen(brush, fill ? 1.85 : 1.3) { LineJoin = PenLineJoin.Round };
-                    if (Hero && !fill) pen.DashStyle = DashStyles.Dash;
-                    dc.DrawGeometry(null, pen, line);
-                    points.Clear();
-                };
-                double previous = 0;
-                Point? last = null;
-                foreach (var r in data)
-                {
-                    if (r.Time < End - 60 || r.Time > End + .05)
-                        continue;
-                    if (double.IsNaN(r.Value))
-                    { flush(); previous = 0; last = null; continue; }
-                    if (previous > 0 && r.Time - previous > Math.Max(3.5, SampleInterval * 2.5))
-                        flush();
-                    var p = new Point(left + (right - left) * (1 - (End - r.Time) / 60), bottom - (bottom - top) * Math.Max(0, Math.Min(1, r.Value / Math.Max(1, Limit))));
-                    points.Add(p);
-                    previous = r.Time;
-                    last = p;
+                    double y = top + (bottom - top) * i / 2;
+                    dc.DrawLine(grid, new Point(3, y), new Point(w - 4, y));
                 }
-                flush();
-                if (last.HasValue)
-                    dc.DrawEllipse(brush, null, last.Value, fill ? 2.7 : 1.85, fill ? 2.7 : 1.85);
-            };
-            dc.PushTransform(slide);
-            draw(Primary, Tint, true);
-            draw(Secondary, Other, false);
+            }
+            if (CursorTime.HasValue)
+            {
+                double x = X(CursorTime.Value);
+                dc.DrawLine(new Pen(Ui.Brush("Muted"), 1), new Point(x, 0), new Point(x, h));
+            }
+            else if (slide != null) dc.PushTransform(slide);
+            Draw(primary, Tint, true);
+            Draw(secondary, Other, false);
+            if (!CursorTime.HasValue && slide != null) dc.Pop();
             dc.Pop();
-            dc.Pop();
+
+            void Draw(IReadOnlyList<Reading> readings, string key, bool primary)
+            {
+                if (readings == null || readings.Count == 0) return;
+                var ink = Ui.Brush(key);
+                var pen = new Pen(ink, Mini ? 1.35 : primary ? 2 : 1.45) { LineJoin = PenLineJoin.Round };
+                if (Hero && !primary) pen.DashStyle = DashStyles.Dash;
+                var path = new StreamGeometry();
+                Point? last = null, mark = null;
+                double previous = 0;
+                using (var ctx = path.Open())
+                {
+                    for (int i = 0; i < readings.Count; i++)
+                    {
+                        var r = readings[i];
+                        if (r.Time < End - 60 || r.Time > End + .05) continue;
+                        if (double.IsNaN(r.Value) || r.Time - previous > maxGap)
+                        {
+                            if (last.HasValue) ctx.LineTo(new Point(last.Value.X, bottom), false, false);
+                            last = null;
+                            if (double.IsNaN(r.Value)) continue;
+                        }
+                        var point = new Point(X(r.Time), bottom - (bottom - top) * Math.Max(0, Math.Min(1, r.Value / limit)));
+                        if (!last.HasValue) ctx.BeginFigure(new Point(point.X, bottom), primary, false);
+                        ctx.LineTo(point, last.HasValue, false);
+                        if (r.Time == CursorTime) mark = point;
+                        previous = r.Time;
+                        last = point;
+                    }
+                    if (last.HasValue) ctx.LineTo(new Point(last.Value.X, bottom), false, false);
+                }
+                Brush fill = null;
+                if (primary)
+                {
+                    var c = ink.Color;
+                    fill = new LinearGradientBrush(Color.FromArgb((byte)(Hero ? 67 : 40), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 90);
+                }
+                path.Freeze();
+                pen.Freeze();
+                fill?.Freeze();
+                dc.DrawGeometry(fill, pen, path);
+                if (mark.HasValue) dc.DrawEllipse(ink, new Pen(Ui.Brush("Surface"), 1.5), mark.Value, 4, 4);
+                else if (!Mini && last.HasValue) dc.DrawEllipse(ink, null, last.Value, primary ? 2.6 : 1.85, primary ? 2.6 : 1.85);
+            }
         }
-        public double SampleInterval = 1;
     }
+
 }

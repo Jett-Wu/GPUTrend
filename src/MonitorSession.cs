@@ -28,7 +28,7 @@ namespace LabMon
         public string State { get; private set; }
         Exception failure;
         public string Error => failure == null ? null : Profile.IsLocal ? T("localFailure", Describe(failure)) :
-            failure.Data.Contains("Strata.Message") ? Describe(failure) : T(failure is TaskCanceledException ? "timeout" : "checkConnection");
+            failure.Data.Contains("GPUTrend.Message") ? Describe(failure) : T(failure is TaskCanceledException ? "timeout" : "checkConnection");
         public long Latency { get; private set; }
         public bool Paused { get; private set; }
         public bool NeedsLogin { get; private set; }

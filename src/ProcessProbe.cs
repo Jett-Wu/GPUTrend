@@ -37,7 +37,7 @@ namespace LabMon
         }
 
         static readonly Lazy<string> Script = new Lazy<string>(() => {
-            using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Strata.SshProbe")))
+            using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("GPUTrend.SshProbe")))
                 return reader.ReadToEnd().Replace("\r\n", "\n");
         });
         readonly string target;

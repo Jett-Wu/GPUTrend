@@ -91,7 +91,7 @@ namespace LabMon
                 };
             }
         }
-        public static string Percent(double? value) => value.HasValue ? Fmt.N(value, "0.#") + "%" : "—";
+        public static string Percent(double? value) => value.HasValue && !double.IsNaN(value.Value) ? Fmt.N(value, "0.#") + "%" : "—";
         public static string Size(double? bytes) => bytes.HasValue ? Fmt.Bytes(bytes.Value) : "—";
     }
 }

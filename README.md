@@ -1,139 +1,112 @@
 <h1 align="center">
-  <img src="assets/strata-banner.svg" width="1200" alt="Strata">
+  <img src="assets/gputrend-banner.svg" width="1200" alt="GPU Trend">
 </h1>
 
-<p align="center"><strong>Strata is a lightweight, portable server performance monitor for Windows.</strong></p>
-
-The 214&nbsp;KiB client monitors multiple Linux servers and your local PC in one window. Select a machine to see each GPU’s utilization, VRAM use, temperature and power draw alongside live CPU, memory and network readings. On shared servers, you can trace each user’s GPU memory usage to the experiments they’re running.
-
 <p align="center">
-  <a href="./Strata.exe?raw=true"><strong>Download&nbsp;.exe</strong></a> ·
-  <a href="#quick-start">Quick&nbsp;start</a> ·
+  <strong>A portable GPU and server performance monitor for Windows.</strong><br>
+  <a href="./GPUTrend.exe?raw=true"><strong>Download GPUTrend.exe</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#简体中文">简体中文</a>
 </p>
 
-## Inside Strata
-
-The machines you check in Task Manager or over SSH with `nvitop` share one sidebar in Strata. Each active host keeps 60 seconds of GPU, CPU, memory and network readings in RAM as you switch.
+Watch your PC and multiple Linux servers from one window. The sidebar shows the busiest GPU on each active host. Pick a card to compare compute activity with VRAM use, then follow its processes down to the user and launch command.
 
 <p align="center">
-  <a href="assets/strata-overview.webp"><picture>
-    <source media="(max-width: 600px)" srcset="assets/strata-overview-compact.webp" />
-    <img src="assets/strata-overview.webp" width="1048" alt="Strata in dark mode showing the Atlas server’s two A100 GPUs, system resource charts and VRAM by user">
+  <a href="assets/gputrend-overview.webp"><picture>
+    <source media="(max-width: 600px)" srcset="assets/gputrend-overview-compact.webp"/>
+    <img src="assets/gputrend-overview.webp" width="1100" alt="GPU Trend in dark mode with two A100 GPUs, system resources and usage by user">
   </picture></a><br>
-  <sub>Sample data · GPU 0 is at 76% load and 64 °C, drawing 216 W.</sub>
+  <sub>Sample data · GPU 0 is computing 76% of the time and using 57% of its memory.</sub>
 </p>
 
-Select an account in **User usage**, then select a process to read its full command. On Atlas, `vision` has two jobs. **`train.py` holds 32 GiB** on GPU 0.
+### From a spike to a process
+
+- **Compare hosts.** Switch with <kbd>Ctrl</kbd> + <kbd>Tab</kbd>. Each active host keeps the last 60 seconds in memory. Hover over a chart to compare all metrics at the same instant.
+- **Trace usage.** Click the compute process count to filter by GPU, or select a user to see their jobs. Press <kbd>Ctrl</kbd> + <kbd>F</kbd> to search the current table.
 
 <p align="center">
-  <a href="assets/strata-processes.webp"><picture>
-    <source media="(max-width: 600px)" srcset="assets/strata-processes-compact.webp" />
-    <img src="assets/strata-processes.webp" width="1048" alt="Expanded train.py process for vision, showing GPU 0, 32 GiB of VRAM and the launch command">
-  </picture></a><br>
-  <sub>Process detail in dark mode. Strata supports nine interface locales and can follow the Windows theme.</sub>
+  <a href="assets/gputrend-processes.webp"><picture>
+    <source media="(max-width: 600px)" srcset="assets/gputrend-processes-compact.webp"/>
+    <img src="assets/gputrend-processes.webp" width="834" alt="The vision account runs train.py with 32 GiB of VRAM on GPU 0 and a CPU-only preparation job">
+  </picture></a>
 </p>
+
+**Keep an eye on a run.** Press <kbd>Ctrl</kbd> + <kbd>M</kbd> to pin a compact view above your editor. Press <kbd>Esc</kbd> to return. Minimizing the app pauses sampling.
+
+<p align="center"><img src="assets/gputrend-compact.webp" width="398" alt="Compact GPU Trend window showing GPU and VRAM history, CPU, RAM and network throughput"></p>
 
 ## Quick start
 
-Double-click `Strata.exe` on **Windows 10 (1903+) or Windows 11** with **.NET Framework 4.8+**.
+Double-click `GPUTrend.exe` on **Windows 10 (1903+) or Windows 11** with **.NET Framework 4.8+**. The client supports nine interface languages and light, dark or system themes.
 
-| To monitor | First connection |
-| :--- | :--- |
-| **This&nbsp;PC** | Choose **Add manually → Monitor this Windows PC → Save**. |
-| **Linux&nbsp;server** | Drop a Strata TXT or JSON profile list onto the welcome screen, or choose **Add manually** and enter the collector address. |
+| Monitor | First connection |
+| --- | --- |
+| This PC | Choose **Monitor this Windows PC**. |
+| Linux server | Drop a TXT or JSON profile list onto the welcome screen, or choose **Add manually** and enter the collector address. Existing Strata profiles still work. |
 
-Use **Export profiles** to share a TXT server list with labmates. An **access token** is the lab’s passcode for reading server metrics. **Remember sign-in on this PC** saves it locally.
+The **access token** is the passcode set by the person running the collector. Remembered tokens are encrypted for your Windows account. **Export profiles** shares the list without tokens.
 
 <details>
 <summary>Set up a Linux collector</summary>
 
-1. Copy `labmon.py` to a Linux server with Python 3.7 or later. In its directory, run `python3 labmon.py --ask-token` and choose a monitoring passcode. [Download the script](./labmon.py?raw=true)
-2. In PowerShell on Windows, replace `user@server` with your SSH login and open the tunnel.
-
-   ```powershell
-   ssh -N -L 8787:127.0.0.1:8787 user@server
-   ```
-
-3. Keep both commands running. In Strata, enter `http://127.0.0.1:8787` as the collector address and use the passcode you chose.
-
-For a second server, use another local port, for example `8788:127.0.0.1:8787` in its tunnel and `http://127.0.0.1:8788` in its profile.
+1. Copy [labmon.py](./labmon.py?raw=true) to the server. Run `python3 labmon.py --ask-token` and choose a monitoring passcode.
+2. In Windows PowerShell, replace `user@server` with your SSH login and run `ssh -N -L 8787:127.0.0.1:8787 user@server`.
+3. Keep both commands running. Add `http://127.0.0.1:8787` in GPU Trend and enter your monitoring passcode.
 
 </details>
 
-## Technology
-
-- The **Windows client** uses C# and WPF, Windows system APIs and NVIDIA NVML.
-- The **Linux collector** uses the Python 3.7+ standard library to read `/proc` and `nvidia-smi`, then serves snapshots as JSON over HTTP.
-
-GPU monitoring supports NVIDIA cards. Per-process activity appears when the driver reports it.
+**Technology** · C# and WPF on Windows, Windows system APIs and NVIDIA NVML for local metrics. The Linux collector uses Python 3.7+, `/proc` and `nvidia-smi`. GPU monitoring requires NVIDIA hardware. Per-process metrics depend on driver support and permissions.
 
 ---
 
 ## 简体中文
 
-**轻量、便携的服务器性能监控工具**
+**GPU Trend 是一款轻量、便携的服务器 GPU 性能监视器。** 在 Windows 上打开一个 EXE，就能同时查看本机和多台 Linux 服务器。侧栏显示各台机器上最忙的显卡，点进主机可以对照 GPU 利用率与显存占比，再查到具体用户和实验进程。
 
-Strata 的 Windows 客户端仅 214 KiB，可在同一窗口监控本机和多台 Linux 服务器。选中一台机器，就能实时查看每张 GPU 的利用率、显存占用、温度和功耗，以及整机的 CPU 负载、内存用量和网络吞吐量。多人共用服务器时，还可以按用户查看显存占用，再定位到具体的实验进程。
-
-<p>
-  <a href="./Strata.exe?raw=true"><strong>下载客户端</strong></a> ·
-  <a href="#快速开始">快速开始</a> ·
-  <a href="#inside-strata">English</a>
-</p>
-
-### 查看实验室负载
-
-如果你习惯用任务管理器看本机、用 SSH 和 `nvitop` 查服务器，在 Strata 里从同一个侧栏就能切换这些机器。查看另一台时，已连接的主机仍会采样，各自在内存中保留最近 60 秒的 GPU、CPU、内存和网络曲线。
+[**下载 GPUTrend.exe**](./GPUTrend.exe?raw=true) · [快速开始](#快速开始) · [English](#from-a-spike-to-a-process)
 
 <p align="center">
-  <a href="assets/strata-overview-zh.webp"><picture>
-    <source media="(max-width: 600px)" srcset="assets/strata-overview-compact-zh.webp" />
-    <img src="assets/strata-overview-zh.webp" width="1048" alt="深色模式下的 Atlas 资源总览，包含两张 A100 的负载、系统资源曲线和各用户的显存占用">
+  <a href="assets/gputrend-overview-zh.webp"><picture>
+    <source media="(max-width: 600px)" srcset="assets/gputrend-overview-compact-zh.webp"/>
+    <img src="assets/gputrend-overview-zh.webp" width="1100" alt="深色模式下的两张 A100 显卡、系统资源和用户占用">
   </picture></a><br>
-  <sub>示例数据 · GPU 0 利用率为 76%，温度 64 °C，功耗 216 W。</sub>
+  <sub>示例数据 · GPU 0 在采样期间有 76% 的时间执行计算，显存占用了 57%。</sub>
 </p>
 
-在 **用户占用** 中点用户名，再点进程名，就能看到完整的启动命令。图中 `vision` 有两个进程，其中 **`train.py` 在 GPU 0 上占用了 32 GiB 显存**。
+### 从曲线查到实验进程
+
+- **对比主机**　按 <kbd>Ctrl</kbd> + <kbd>Tab</kbd> 切换服务器，已连接的主机继续采样，最近 60 秒的曲线只保留在内存中。鼠标悬停在曲线上，就能对照同一时刻的各项读数。
+- **查找进程**　点「计算进程」下的数字，只看当前显卡上的进程。也可以点用户名查看该用户的实验，按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 搜索当前表格。
 
 <p align="center">
-  <a href="assets/strata-processes-zh.webp"><picture>
-    <source media="(max-width: 600px)" srcset="assets/strata-processes-compact-zh.webp" />
-    <img src="assets/strata-processes-zh.webp" width="1048" alt="展开 vision 用户的 train.py 进程，显示 GPU 编号、32 GiB 显存和完整启动命令">
-  </picture></a><br>
-  <sub>深色模式下的进程详情。界面支持简繁中文等 9 种语言选项，主题可跟随 Windows。</sub>
+  <a href="assets/gputrend-processes-zh.webp"><picture>
+    <source media="(max-width: 600px)" srcset="assets/gputrend-processes-compact-zh.webp"/>
+    <img src="assets/gputrend-processes-zh.webp" width="834" alt="vision 用户的 train.py 在 GPU 0 上占用了 32 GiB 显存，展开后可复制启动命令">
+  </picture></a>
 </p>
+
+**边写代码边看实验**　按 <kbd>Ctrl</kbd> + <kbd>M</kbd> 打开置顶小窗，按 <kbd>Esc</kbd> 回到原来的位置。最小化窗口会暂停采样。
+
+<p align="center"><img src="assets/gputrend-compact-zh.webp" width="398" alt="置顶小窗中的显卡曲线、CPU、内存和网络吞吐量"></p>
 
 ### 快速开始
 
-在装有 **.NET Framework 4.8 或更高版本**的 **Windows 10（1903 及以上）或 Windows 11** 电脑上，双击 `Strata.exe`。
+在装有 **.NET Framework 4.8 或更高版本** 的 **Windows 10（1903 及以上）或 Windows 11** 上双击 `GPUTrend.exe`。界面支持简繁中文等 9 种语言选项，主题可选浅色、深色或跟随系统。
 
 | 监控对象 | 首次连接 |
-| :--- | :--- |
-| **本机** | 选择 **手动添加 → 监控这台 Windows 电脑 → 保存**。 |
-| **Linux 服务器** | 将 Strata 的 TXT 或 JSON 配置列表拖入欢迎页，或点 **手动添加**，填写采集端地址。 |
+| --- | --- |
+| 本机 | 点「监控这台 Windows 电脑」。 |
+| Linux 服务器 | 把 TXT 或 JSON 配置列表拖入欢迎页，或点「手动添加」填写采集端地址。原有的 Strata 配置可直接沿用。 |
 
-点 **导出配置** 可以把服务器列表存成 TXT 分享给同学。**访问令牌**是实验室为读取监控数据设置的口令，勾选 **在此电脑免密登录** 即可记住它。
+**访问令牌**是部署采集端的人设置的监控口令。勾选「在此电脑免密登录」后，口令由当前 Windows 账户加密保存。「导出配置」只分享服务器列表，不包含口令。
 
 <details>
 <summary>首次部署 Linux 采集端</summary>
 
-1. 把 `labmon.py` 复制到装有 Python 3.7 或更高版本的 Linux 服务器，在脚本所在目录运行 `python3 labmon.py --ask-token`，按提示设置监控口令。[下载采集脚本](./labmon.py?raw=true)
-2. 在 Windows 上打开 PowerShell，把 `user@server` 换成自己的 SSH 用户名和主机地址，运行下面的命令。
-
-   ```powershell
-   ssh -N -L 8787:127.0.0.1:8787 user@server
-   ```
-
-3. 保持采集端和隧道运行。在 Strata 里将采集端地址填为 `http://127.0.0.1:8787`，输入刚设置的口令即可连接。
-
-连接第二台服务器时，换一个本机端口。例如，隧道参数用 `8788:127.0.0.1:8787`，对应的采集端地址就填 `http://127.0.0.1:8788`。
+1. 把 [labmon.py](./labmon.py?raw=true) 复制到服务器，运行 `python3 labmon.py --ask-token`，按提示设置监控口令。
+2. 在 Windows PowerShell 中把 `user@server` 换成自己的 SSH 登录信息，运行 `ssh -N -L 8787:127.0.0.1:8787 user@server`。
+3. 保持采集端和隧道运行。在 GPU Trend 中添加 `http://127.0.0.1:8787`，输入刚设置的监控口令。
 
 </details>
 
-### 技术栈
-
-- **Windows 客户端**采用 C# 和 WPF，通过 Windows 系统 API 和 NVIDIA NVML 读取本机指标。
-- **Linux 采集端**使用 Python 3.7+ 标准库，从 `/proc` 和 `nvidia-smi` 采集数据，以 HTTP 提供 JSON 快照。
-
-GPU 监控支持 NVIDIA 显卡。驱动提供逐进程利用率时，Strata 会在进程表中显示。
+**技术栈**　Windows 客户端采用 C# 和 WPF，通过 Windows 系统 API 与 NVIDIA NVML 读取本机指标。Linux 采集端采用 Python 3.7+、`/proc` 和 `nvidia-smi`。GPU 监控支持 NVIDIA 显卡，逐进程指标取决于驱动支持和用户权限。

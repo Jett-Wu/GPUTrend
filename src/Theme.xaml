@@ -61,7 +61,16 @@
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style TargetType="ToolTip">
-    <Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="9,5"/>
+    <Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="11,8"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="Background" Value="{DynamicResource Surface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="MaxWidth" Value="480"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip">
+      <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap"/>
+      </Border>
+    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="ContextMenu">
     <Setter Property="Background" Value="{DynamicResource Surface}"/>

@@ -14,6 +14,15 @@ namespace LabMon
         public int SelectedGpu = -1;
         public DateTime ReceivedAt { get; private set; }
         public bool Interrupted { get; set; }
+        // All system series share timestamps. A gap has no value to inspect.
+        public int Nearest(double time)
+        {
+            if (Cpu.Count == 0) return -1;
+            int i = Cpu.Count - 1;
+            while (i > 0 && time < (Cpu[i].Time + Cpu[i - 1].Time) / 2) i--;
+            var point = Cpu[i];
+            return double.IsNaN(point.Value) || Math.Abs(point.Time - time) > Math.Max(.75, Latest.interval * .75) ? -1 : i;
+        }
         static void Push(List<Reading> list, double t, double? v)
         {
             list.Add(new Reading(t, v ?? double.NaN));
@@ -44,6 +53,7 @@ namespace LabMon
             Push(Rx, End, s.net[0]);
             Push(Tx, End, s.net[1]);
             var ids = new HashSet<int>(s.gpu.Select(g => g.i));
+            if (ids.Count > 0 && !ids.Contains(SelectedGpu)) SelectedGpu = s.gpu[0].i;
             foreach (int old in Cards.Keys.Where(id => !ids.Contains(id)).ToArray())
             {
                 var pair = Cards[old];
@@ -57,27 +67,28 @@ namespace LabMon
                 if (!Cards.TryGetValue(g.i, out var pair))
                     Cards[g.i] = pair = new[] { new List<Reading>(), new List<Reading>() };
                 Push(pair[0], End, g.util);
-                Push(pair[1], End, g.memtot > 0 ? 100 * g.mem / g.memtot : null);
+                Push(pair[1], End, g.MemoryPercent);
             }
         }
     }
 
     static class Fmt
     {
+        static readonly string[] Units = { "B", "KiB", "MiB", "GiB", "TiB" };
         public static string N(double? v, string format = "0") => v.HasValue ? v.Value.ToString(format, Locale.Culture) : "—";
         public static string Bytes(double v, bool rate = false)
         {
-            string[] units = rate ? new[] { "B/s", "KiB/s", "MiB/s", "GiB/s", "TiB/s" } : new[] { "B", "KiB", "MiB", "GiB", "TiB" };
             int i = 0;
-            while (v >= 1024 && i < units.Length - 1)
+            while (v >= 1024 && i < Units.Length - 1)
             { v /= 1024; i++; }
-            return N(v, v >= 100 || i == 0 ? "0" : "0.#") + " " + units[i];
+            return N(v, v >= 100 || i == 0 ? "0" : "0.#") + " " + Units[i] + (rate ? "/s" : "");
         }
         public static string Up(double seconds)
         {
             var t = TimeSpan.FromSeconds(Math.Max(0, Math.Min(seconds, 3153600000)));
             return t.Days > 0 ? T("daysHours", t.Days, t.Hours) : t.Hours > 0 ? T("hoursMins", t.Hours, t.Minutes) : t.Minutes > 0 ? T("minutes", t.Minutes) : T("seconds", t.Seconds);
         }
+        public static string Vram(Gpu g) => g.mem == null && g.memtot == null ? "—" : N(g.mem / 1024, "0.#") + " / " + N(g.memtot / 1024, "0.#") + " GiB";
         public static string Model(string name) => (name ?? "GPU").Replace("NVIDIA ", "").Replace("-SXM4-", " · ").Replace("-SXM5-", " · ");
     }
 }

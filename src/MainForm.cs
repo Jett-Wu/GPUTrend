@@ -13,6 +13,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -21,6 +22,91 @@ using static LabMon.Ui;
 
 namespace LabMon
 {
+    sealed class HostButton : Button
+    {
+        readonly TextBlock name, metric;
+        readonly Border dot = Box(null, "Muted", 4).WithSize(7, 7);
+        readonly Trend trend;
+        readonly Server server;
+        string state;
+
+        public HostButton(Server server, bool compact)
+        {
+            SetResourceReference(StyleProperty, typeof(Button));
+            this.server = server;
+            name = Text(server.DisplayName, compact ? 12 : 14, "Ink", true);
+            HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            Margin = new Thickness(9, 2, 9, 2);
+            Padding = new Thickness(compact ? 2 : 12, 10, compact ? 2 : 12, 10);
+            var glyph = Ui.Icon(server.IsLocal ? "system" : "server", 17, "Sub");
+            var stack = new StackPanel();
+            if (compact)
+            {
+                glyph.HorizontalAlignment = HorizontalAlignment.Center;
+                name.TextAlignment = TextAlignment.Center;
+                stack.Children.Add(glyph);
+                stack.Children.Add(name.Gap(0, 3));
+                dot.HorizontalAlignment = HorizontalAlignment.Right;
+                dot.VerticalAlignment = VerticalAlignment.Top;
+                var box = new Grid();
+                box.Children.Add(stack);
+                box.Children.Add(dot.Gap(0, 0, 2));
+                Content = box;
+            }
+            else
+            {
+                var line = new DockPanel();
+                line.Children.Add(glyph.Gap(0, 0, 8));
+                DockPanel.SetDock(dot, Dock.Right);
+                line.Children.Add(dot.Gap(6));
+                line.Children.Add(name);
+                stack.Children.Add(line);
+                metric = Text(server.Endpoint, 12, "Muted");
+                trend = new Trend { Mini = true, Height = 20, Width = 68, IsHitTestVisible = false };
+                stack.Children.Add(Pair(metric, trend).Gap(0, 5));
+                Content = stack;
+            }
+        }
+
+        public void Select(bool active)
+        {
+            if (active) Color(this, BackgroundProperty, "Selected");
+            else ClearValue(BackgroundProperty);
+            Color(name, TextBlock.ForegroundProperty, active ? "Accent" : "Ink");
+        }
+
+        public void Update(MonitorSession session)
+        {
+            string next = session?.State ?? (server.RequireToken && string.IsNullOrEmpty(server.Token) ? "authRequired" : "");
+            bool changed = state != next;
+            if (changed)
+            {
+                state = next;
+                bool failed = state == "offline" || state == "readFailed" || state == "stale";
+                Color(dot, Border.BackgroundProperty, state == "live" ? "Online" : failed ? "Danger" : "Muted");
+                dot.Visibility = state == "" ? Visibility.Hidden : Visibility.Visible;
+                Tip(this, server.DisplayName + " · " + server.Endpoint + (state == "" ? "" : " · " + T(state)));
+            }
+            if (trend == null) return;
+            var history = session?.History;
+            var sample = history?.Latest;
+            bool live = state == "live" && sample != null;
+            trend.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
+            if (!live)
+            {
+                metric.Text = state == "" ? server.Endpoint : T(state);
+                return;
+            }
+            if (!changed && trend.End == history.End) return;
+            Gpu busiest = null;
+            foreach (var gpu in sample.gpu)
+                if (gpu.util.HasValue && (busiest == null || gpu.util > busiest.util)) busiest = gpu;
+            string label = busiest == null ? "CPU" : sample.gpu.Length == 1 ? "GPU" : "GPU " + busiest.i;
+            metric.Text = label + "  " + Fmt.N(busiest?.util ?? sample.cpu.busy, "0.#") + "%";
+            trend.Update(history, busiest != null && history.Cards.TryGetValue(busiest.i, out var series) ? series[0] : history.Cpu);
+        }
+    }
+
     public sealed class MainForm : Window
     {
         readonly Store store;
@@ -29,23 +115,27 @@ namespace LabMon
         readonly Grid shell = new Grid(), rail = new Grid();
         readonly StackPanel nav = new StackPanel(), foot = new StackPanel(), page = new StackPanel { MaxWidth = 1510 };
         readonly ScrollViewer serverList;
-        readonly Border footer;
+        readonly Border side, footer;
         readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        readonly TextBlock location = Text("", 13, "Sub", true), status = Text("", 12, "Accent", true), meta = Text("", 13, "Sub"), title = Text("", 30, "Ink", true);
+        readonly TextBlock status = Text("", 12, "Accent", true), meta = Text("", 13, "Sub"), title = Text("", 30, "Ink", true);
         readonly StackPanel actions = Row();
         readonly TextBlock notice = Text("", 13, "Accent", true);
         readonly Border noticePopup;
         readonly StackPanel heading = new StackPanel();
-        readonly Button retry, pauseButton, switcher, settingsButton, languageButton;
-        readonly StackPanel crumbs;
+        readonly Button retry, pauseButton, switcher, settingsButton, languageButton, compact;
+        Rect previousBounds;
+        bool wasMaximized;
+        readonly Dictionary<Server, HostButton> hosts = new Dictionary<Server, HostButton>();
+        readonly Border topWrap;
+        readonly TextBlock welcomeCaption = Caption("connections", 22, "Ink", true);
         readonly DispatcherTimer noticeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         readonly ContentControl body = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        Border pill;
+        readonly Border pill;
         Server current;
         MonitorSession selected;
         readonly Dictionary<Server, MonitorSession> sessions = new Dictionary<Server, MonitorSession>();
         Dashboard dashboard;
-        bool narrow, compactActions, closing, loadFailed, minimized;
+        bool narrow, closing, loadFailed, minimized;
         string view = "", messageDetail;
         Func<string> noticeText;
 
@@ -63,8 +153,7 @@ namespace LabMon
             Bind(this, TitleProperty, "appTitle");
             Width = Math.Min(1230, SystemParameters.WorkArea.Width);
             Height = Math.Min(850, SystemParameters.WorkArea.Height);
-            MinWidth = Math.Min(470, SystemParameters.WorkArea.Width);
-            MinHeight = Math.Min(390, SystemParameters.WorkArea.Height);
+            SetMinimumSize();
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI");
             UseLayoutRounding = true;
@@ -74,7 +163,7 @@ namespace LabMon
             Color(shell, Panel.BackgroundProperty, "Canvas");
             shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(214) });
             shell.ColumnDefinitions.Add(new ColumnDefinition());
-            var side = Box(rail, "Sidebar", 0);
+            side = Box(rail, "Sidebar", 0);
             side.BorderThickness = new Thickness(0, 0, 1, 0);
             Color(side, Border.BorderBrushProperty, "Line");
             Add(shell, side);
@@ -90,14 +179,11 @@ namespace LabMon
             var center = new Grid();
             center.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             center.RowDefinitions.Add(new RowDefinition());
-            crumbs = Row(Ui.Icon("grid", 15, "Muted"), Caption("workspace", 13, "Muted").Gap(8), Ui.Icon("chev", 12, "Muted").Gap(8, 0, 8), location);
             switcher = Button("switchServer", () => switcher.ContextMenu.IsOpen = true, "server");
-            switcher.HorizontalAlignment = HorizontalAlignment.Left;
             switcher.ContextMenu = PopupMenu(switcher);
             switcher.ContextMenu.Opened += (_, __) => FillServerMenu();
-            var navigation = new Grid();
-            navigation.Children.Add(crumbs);
-            navigation.Children.Add(switcher);
+            compact = Button("", ToggleCompact);
+            actions.Children.Add(compact);
             pauseButton = Button("pause", TogglePause, "pause");
             actions.Children.Add(pauseButton);
             settingsButton = Button("settings", () => Edit(current), "edit", "Surface", "Ink", true);
@@ -117,12 +203,26 @@ namespace LabMon
                 foreach (var item in languages.Items.OfType<MenuItem>()) item.IsChecked = (string)item.Tag == settings.Language;
             };
             languageButton.ContextMenu = languages;
-            var top = Pair(navigation, Row(actions, languageButton.Gap(5)));
-            top.Margin = new Thickness(0, 12, 0, 10);
-            var topWrap = Box(top, "Canvas", 0);
+            pill = Box(Row(Box(null, "Accent", 5).WithSize(6, 6), status.Gap(6)), "Soft", 12);
+            pill.Padding = new Thickness(9, 4, 9, 4);
+            pill.VerticalAlignment = VerticalAlignment.Center;
+            var identity = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            DockPanel.SetDock(pill, Dock.Right);
+            identity.Children.Add(pill.Gap(10));
+            identity.Children.Add(title);
+            heading.Children.Add(identity);
+            retry = Button("retry", Retry, "refresh", "Soft", "Sub");
+            retry.Visibility = Visibility.Collapsed;
+            var main = new Grid();
+            main.Children.Add(welcomeCaption);
+            main.Children.Add(heading);
+            var buttons = Row(switcher, retry, actions.Gap(4), languageButton.Gap(5));
+            var header = new StackPanel();
+            header.Children.Add(Pair(main, buttons));
+            header.Children.Add(meta.Gap(0, 2));
+            topWrap = Box(header, "Canvas", 0);
             topWrap.BorderThickness = new Thickness(0, 0, 0, 1);
             Color(topWrap, Border.BorderBrushProperty, "Line");
-            topWrap.Padding = new Thickness(24, 0, 24, 0);
             Add(center, topWrap);
             scroll.SetResourceReference(ScrollViewer.TemplateProperty, "DashboardScrollTemplate");
             scroll.Content = page;
@@ -137,15 +237,7 @@ namespace LabMon
             noticePopup.IsHitTestVisible = false;
             noticePopup.Visibility = Visibility.Collapsed;
             Add(center, noticePopup, 0, 1);
-            pill = Box(Row(Box(null, "Accent", 5).WithSize(6, 6), status.Gap(5)), "Selected", 12);
-            pill.Padding = new Thickness(8, 3, 8, 3);
-            pill.VerticalAlignment = VerticalAlignment.Center;
-            heading.Children.Add(Pair(title, pill));
-            retry = Button("retry", Retry, "refresh", "Soft", "Sub");
-            retry.Visibility = Visibility.Collapsed;
-            heading.Children.Add(Pair(meta, retry).Gap(0, 3));
-            heading.Name = "Heading";
-            page.Children.Add(heading);
+            PreviewKeyDown += HandleShortcuts;
             page.Children.Add(body);
             scroll.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) LayoutShell(); };
             SizeChanged += (_, __) => LayoutShell();
@@ -197,37 +289,102 @@ namespace LabMon
             dashboard?.RefreshLanguage();
             if (selected != null) Display(selected, true);
         }
-        void ApplyTheme() { Theme(settings.Theme); UpdateFrame(this); DrawRail(); if (dashboard != null && selected?.History.Latest != null) dashboard.Update(selected.History.Latest, selected.History); }
+        void ApplyTheme()
+        {
+            Theme(settings.Theme);
+            UpdateFrame(this);
+            DrawRail();
+            dashboard?.RefreshPalette();
+            (body.Content as CompactPanel)?.Refresh(selected.History);
+        }
         void LayoutShell()
         {
-            bool small = ActualWidth < 940;
-            bool icons = ActualWidth < 815;
-            if (compactActions != icons || rail.Children.Count == 0)
-            {
-                compactActions = icons;
-                SetButtonContent(settingsButton, "settings", "edit", iconOnly: icons);
-                SetButtonContent(languageButton, "language", "globe", iconOnly: icons);
-                UpdateActions();
-            }
+            bool small = Topmost || ActualWidth < 980;
             if (narrow != small || rail.Children.Count == 0)
-            { narrow = small; DrawRail(); }
+            {
+                narrow = small;
+                SetButtonContent(switcher, "switchServer", "server", iconOnly: true);
+                SetButtonContent(retry, "retry", "refresh", iconOnly: narrow);
+                SetButtonContent(settingsButton, "settings", "edit", iconOnly: narrow);
+                SetButtonContent(languageButton, "language", "globe", iconOnly: narrow);
+                UpdateActions();
+                DrawRail();
+            }
             double pad = ActualWidth < 700 ? 14 : ActualWidth < 1100 ? 23 : 33;
-            title.FontSize = ActualWidth < 680 ? 24 : 30;
-            shell.ColumnDefinitions[0].Width = new GridLength(narrow ? 68 : 214);
-            page.Margin = new Thickness(pad, ActualWidth < 700 ? 14 : 22, pad, 24);
+            title.FontSize = Topmost ? 18 : ActualWidth < 680 ? 21 : 26;
+            shell.ColumnDefinitions[0].Width = new GridLength(Topmost ? 0 : narrow ? 68 : 228);
+            topWrap.Padding = Topmost ? new Thickness(14, 7, 8, 7) : new Thickness(pad, 15, pad, 14);
+            page.Margin = Topmost ? new Thickness(16, 9, 16, 14) : new Thickness(pad, 16, pad, 22);
+        }
+        void SetMinimumSize()
+        {
+            MinWidth = Math.Min(470, SystemParameters.WorkArea.Width);
+            MinHeight = Math.Min(390, SystemParameters.WorkArea.Height);
+        }
+        void ToggleCompact()
+        {
+            if (current == null) return;
+            if (!Topmost)
+            {
+                if (view == "data") selected.View.Offset = scroll.VerticalOffset;
+                wasMaximized = WindowState == WindowState.Maximized;
+                previousBounds = RestoreBounds;
+                WindowState = WindowState.Normal;
+                Topmost = true;
+                ResizeMode = ResizeMode.CanMinimize;
+                MinWidth = MinHeight = 0;
+                Width = Math.Min(414, SystemParameters.WorkArea.Width);
+                Height = Math.Min(248, SystemParameters.WorkArea.Height);
+                Left = previousBounds.Right - Width;
+                scroll.ScrollToTop();
+            }
+            else
+            {
+                Topmost = false;
+                ResizeMode = ResizeMode.CanResize;
+                SetMinimumSize();
+                Left = previousBounds.Left; Top = previousBounds.Top;
+                Width = previousBounds.Width; Height = previousBounds.Height;
+                if (wasMaximized) WindowState = WindowState.Maximized;
+            }
+            side.Visibility = settingsButton.Visibility = languageButton.Visibility =
+                meta.Visibility = Topmost ? Visibility.Collapsed : Visibility.Visible;
+            LayoutShell();
+            UpdateActions();
+            selected?.SetForeground(!Topmost);
+            if (selected != null) Display(selected, true);
+        }
+        void HandleShortcuts(object sender, KeyEventArgs e)
+        {
+            var modifiers = Keyboard.Modifiers;
+            if ((modifiers == ModifierKeys.Control && e.Key == Key.M) || (Topmost && e.Key == Key.Escape))
+            {
+                if (!e.IsRepeat) ToggleCompact();
+                e.Handled = true;
+                return;
+            }
+            if (modifiers == ModifierKeys.Control && e.Key == Key.F && dashboard != null)
+            {
+                dashboard.FocusSearch();
+                e.Handled = true;
+            }
+            if (e.Key != Key.Tab || (modifiers & ~ModifierKeys.Shift) != ModifierKeys.Control || settings.Servers.Count < 2) return;
+            var list = settings.Servers;
+            int step = modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1;
+            SelectServer(list[(list.IndexOf(current) + step + list.Count) % list.Count]);
+            e.Handled = true;
         }
         void DrawRail()
         {
             bool showSwitcher = narrow && settings.Servers.Count > 1;
             switcher.Visibility = showSwitcher ? Visibility.Visible : Visibility.Collapsed;
-            crumbs.Visibility = showSwitcher ? Visibility.Collapsed : Visibility.Visible;
+            hosts.Clear();
             rail.Children.Clear();
             nav.Children.Clear();
             foot.Children.Clear();
-            var brand = Row(Ui.Icon("logo", 35, "Ink"));
-            if (!narrow)
-                brand.Children.Add(Text("Strata", 26, "Ink", true).Gap(8, -2));
-            brand.Margin = narrow ? new Thickness(16, 20, 0, 22) : new Thickness(20, 22, 0, 28);
+            var brand = Row(Ui.Icon("logo", 36, "HeroCompute"));
+            if (!narrow) brand.Children.Add(Text("GPU Trend", 23, "Ink", true).Gap(8));
+            brand.Margin = narrow ? new Thickness(15, 20, 0, 22) : new Thickness(18, 22, 0, 24);
             Add(rail, brand);
             var add = Button("", () => Edit(null), "plus");
             Tip(add, T("addServer"));
@@ -235,12 +392,13 @@ namespace LabMon
             FrameworkElement cap = narrow ? (FrameworkElement)add : Pair(Caption("servers", 13, "Sub", true), add);
             cap.Margin = narrow ? new Thickness(12, 0, 12, 7) : new Thickness(18, 0, 13, 7);
             Add(rail, cap, 0, 1);
-            if (settings.Servers.Count == 0)
-                nav.Children.Add(NavButton(T("connect"), "import", () => SelectServer(null), true));
             foreach (var s in settings.Servers)
             {
-                bool active = s == current;
-                var b = NavButton(s.DisplayName, s.IsLocal ? "system" : "server", () => SelectServer(s), active, s.Endpoint);
+                var b = hosts[s] = new HostButton(s, narrow);
+                b.Click += (_, __) => SelectServer(s);
+                b.Select(s == current);
+                sessions.TryGetValue(s, out var session);
+                b.Update(session);
                 var menu = PopupMenu();
                 var edit = new MenuItem { Header = T("editConnection") };
                 edit.Click += (_, __) => Edit(s);
@@ -249,8 +407,8 @@ namespace LabMon
                 nav.Children.Add(b);
             }
             Add(rail, serverList, 0, 2);
-            foot.Children.Add(NavButton(T("import"), "import", Import, false));
-            var export = NavButton(T("export"), "export", Export, false);
+            foot.Children.Add(NavButton(T("import"), "import", Import));
+            var export = NavButton(T("export"), "export", Export);
             export.IsEnabled = settings.Servers.Count > 0;
             foot.Children.Add(export);
             var modes = new UniformGrid { Columns = narrow ? 1 : 3, Rows = narrow ? 3 : 1 };
@@ -260,7 +418,7 @@ namespace LabMon
             {
                 string id = modeNames[i];
                 bool active = settings.Theme == id;
-                var b = Button("", () => { if (Save(settings.Servers, id)) ApplyTheme(); }, icons[i], active ? "Surface" : "Soft", active ? "Accent" : "Sub");
+                var b = Button("", () => { if (!active && Save(settings.Servers, id)) ApplyTheme(); }, icons[i], active ? "Surface" : "Soft", active ? "Accent" : "Sub");
                 b.Padding = new Thickness(4);
                 b.Margin = new Thickness(2);
                 Tip(b, T(id));
@@ -289,38 +447,14 @@ namespace LabMon
                 menu.Items.Add(item);
             }
         }
-        Button NavButton(string label, string glyph, Action click, bool selected, string sub = null)
+        Button NavButton(string label, string glyph, Action click)
         {
-            var icon = Ui.Icon(glyph, 18, selected ? "Accent" : "Sub");
-            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            words.Children.Add(Text(label, 14, selected ? "Accent" : "Ink", selected));
-            if (!narrow && sub != null)
-                words.Children.Add(Text(sub, 12, "Muted").Gap(0, 2));
-            var layout = new Grid();
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            layout.ColumnDefinitions.Add(new ColumnDefinition());
-            Add(layout, icon);
-            if (!narrow)
-                Add(layout, words.Gap(10), 1);
-            else if (sub != null)
-            {
-                layout.ColumnDefinitions.Clear();
-                layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                icon.HorizontalAlignment = HorizontalAlignment.Center;
-                var caption = Text(label, 12, selected ? "Accent" : "Ink", selected);
-                caption.TextAlignment = TextAlignment.Center;
-                Add(layout, caption.Gap(0, 2), 0, 1);
-            }
             var b = Button("", click);
-            b.Content = layout;
-            b.HorizontalContentAlignment = narrow && sub == null ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-            double vertical = sub == null ? 7 : narrow ? 4 : 9;
-            b.Padding = new Thickness(narrow ? 2 : 10, vertical, narrow ? 2 : 9, vertical);
-            b.Margin = new Thickness(narrow ? 9 : 10, 1, narrow ? 9 : 10, 2);
-            if (selected)
-                Color(b, Control.BackgroundProperty, "Selected");
-            Tip(b, sub == null ? label : label + " · " + sub);
+            var icon = Ui.Icon(glyph, 18, "Sub");
+            b.Content = narrow ? icon : Row(icon, Text(label, 14, "Ink").Gap(10));
+            b.HorizontalContentAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            b.Margin = new Thickness(10, 1, 10, 2);
+            Tip(b, label);
             return b;
         }
         bool Save(List<Server> servers, string theme = null)
@@ -376,9 +510,9 @@ namespace LabMon
                     else if (previous != current && !minimized) replacement.Start();
                 }
             }
+            DrawRail();
             if (previous == null || previous == current)
                 SelectServer(next ?? (list.Count == 0 ? null : list[Math.Min(index, list.Count - 1)]));
-            else DrawRail();
         }
         void Import()
         {
@@ -399,7 +533,8 @@ namespace LabMon
                 if (added.Count > 0)
                 {
                     if (!Save(list)) return;
-                    if (current == null) SelectServer(added[0]); else DrawRail();
+                    DrawRail();
+                    if (current == null) SelectServer(added[0]);
                 }
                 Note(() => T("imported", added.Count) + (skipped > 0 ? " · " + T("duplicates", skipped) : ""));
             }
@@ -407,7 +542,7 @@ namespace LabMon
         }
         void Export()
         {
-            var f = new SaveFileDialog { Title = T("exportList"), FileName = "Strata-servers.txt", Filter = T("textFile") + " (*.txt)|*.txt", DefaultExt = ".txt" };
+            var f = new SaveFileDialog { Title = T("exportList"), FileName = "GPUTrend-servers.txt", Filter = T("textFile") + " (*.txt)|*.txt", DefaultExt = ".txt" };
             if (f.ShowDialog(this) != true)
                 return;
             try
@@ -421,6 +556,7 @@ namespace LabMon
             if (s != null && s == current && view != "") return;
             if (selected != null && view == "data") selected.View.Offset = scroll.VerticalOffset;
             selected?.SetForeground(false);
+            if (current != null && hosts.TryGetValue(current, out var old)) old.Select(false);
             selected = null;
             current = s;
             dashboard = null;
@@ -431,18 +567,22 @@ namespace LabMon
             noticeText = null;
             scroll.ScrollToTop();
             heading.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
-            heading.Margin = new Thickness(0, 0, 0, 17);
+            meta.Visibility = s == null || Topmost ? Visibility.Collapsed : Visibility.Visible;
+            welcomeCaption.Visibility = s == null ? Visibility.Visible : Visibility.Collapsed;
             title.Text = s?.DisplayName ?? "";
             title.ToolTip = s?.DisplayName;
             meta.Text = s?.Endpoint ?? "";
             meta.ToolTip = null;
-            Bind(location, TextBlock.TextProperty, s == null ? "connections" : "overview");
-            DrawRail();
             if (s == null) { Welcome(); return; }
+            if (hosts.TryGetValue(s, out var item))
+            {
+                item.Select(true);
+                item.BringIntoView();
+            }
             if (s.RequireToken && string.IsNullOrEmpty(s.Token)) { Login(false); return; }
             if (!sessions.TryGetValue(s, out selected))
                 sessions[s] = selected = new MonitorSession(s, client, Display);
-            selected.SetForeground(true);
+            selected.SetForeground(!Topmost);
             if (!minimized) selected.Start();
             Display(selected, true);
             UpdateActions();
@@ -484,7 +624,10 @@ namespace LabMon
             manual.Padding = new Thickness(14, 9, 14, 9);
             var choices = new WrapPanel();
             choices.Children.Add(browse.Gap(0, 0, 8, 5));
-            choices.Children.Add(manual.Gap(0, 0, 0, 5));
+            choices.Children.Add(manual.Gap(0, 0, 8, 5));
+            var local = Button("watchLocal", () => ApplyProfile(null, Server.Create("", Server.LocalAddress, false)), "system", "Soft", "Ink");
+            local.Padding = manual.Padding;
+            choices.Children.Add(local.Gap(0, 0, 0, 5));
             upload.Children.Add(choices.Gap(0, 16));
             var zone = Box(upload, "Surface", 12, 22, "Line");
             zone.Margin = new Thickness(0, 14, 0, 0);
@@ -512,30 +655,46 @@ namespace LabMon
             if (closing) return;
             var profile = session.Profile;
             if (profile.RememberAfterLogin && session.State == "live") RememberLogin(profile);
-            if (minimized || session != selected) return;
+            if (minimized) return;
+            if (hosts.TryGetValue(profile, out var item)) item.Update(session);
+            if (session != selected) return;
             if (session.NeedsLogin) { if (view != "login") Login(true); return; }
             SetStatus(session.State);
             var history = session.History;
             var snap = history.Latest;
-            retry.Visibility = snap != null && session.Error != null ? Visibility.Visible : Visibility.Collapsed;
+            string error = session.Error;
+            retry.Visibility = snap != null && error != null ? Visibility.Visible : Visibility.Collapsed;
             if (snap == null)
             {
                 if (session.Paused)
                     ShowMessage("samplingPaused", T("resumeHint"), "pause", false);
-                else if (session.Error != null)
-                    ShowMessage(profile.IsLocal ? "localUnavailable" : "unavailable", session.Error + "  " + T("retryIn"), "server", true);
+                else if (error != null)
+                    ShowMessage(profile.IsLocal ? "localUnavailable" : "unavailable", error + "  " + T("retryIn"), "server", true);
                 else
                     ShowMessage(profile.IsLocal ? "readingLocal" : "connectingCollector", profile.Endpoint, "pulse", false);
                 return;
             }
+            if (Topmost)
+            {
+                if (view != "compact")
+                {
+                    dashboard = null;
+                    body.Content = new CompactPanel();
+                    view = "compact";
+                    changed = true;
+                }
+                if (changed) ((CompactPanel)body.Content).Refresh(history);
+                return;
+            }
             meta.Text = profile.Endpoint + "   ·   " + (session.State != "live" ?
-                T("lastSample", history.ReceivedAt.ToString("T", Locale.Culture)) + (session.Error != null ? "   ·   " + T("waitingRetry") : "") :
+                T("lastSample", history.ReceivedAt.ToString("T", Locale.Culture)) + (error != null ? "   ·   " + T("waitingRetry") : "") :
                 T("uptime", Fmt.Up(snap.up)) + "   ·   " + T(profile.IsLocal ? "samplingMs" : "responseMs", session.Latency));
-            meta.ToolTip = session.Error ?? snap.host + "   ·   " + T("samplingMs", Fmt.N(snap.cost, "0.##"));
+            meta.ToolTip = error ?? snap.host + "   ·   " + T("samplingMs", Fmt.N(snap.cost, "0.##"));
             bool opening = view != "data";
             if (opening)
             {
-                dashboard = new Dashboard(session.View);
+                dashboard = body.Content as Dashboard ?? new Dashboard();
+                dashboard.Attach(session.View);
                 body.Content = dashboard;
                 view = "data";
                 changed = true;
@@ -559,8 +718,10 @@ namespace LabMon
         {
             actions.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
             pauseButton.Visibility = view == "login" ? Visibility.Collapsed : Visibility.Visible;
+            string mode = Topmost ? "expand" : "pin";
+            SetButtonContent(compact, mode, mode, iconOnly: true);
             bool paused = selected?.Paused == true;
-            SetButtonContent(pauseButton, paused ? "resume" : "pause", paused ? "play" : "pause", iconOnly: compactActions);
+            SetButtonContent(pauseButton, paused ? "resume" : "pause", paused ? "play" : "pause", iconOnly: narrow);
         }
         void TogglePause() { selected?.TogglePause(); UpdateActions(); }
         void Retry() { if (selected != null) { selected.Retry(); Display(selected, false); } }
@@ -631,20 +792,20 @@ namespace LabMon
         [STAThread]
         static void Main()
         {
-            using (var guard = new Mutex(true, @"Local\Strata.Desktop", out var first))
+            using (var guard = new Mutex(true, @"Local\GPUTrend.Desktop", out var first))
             {
                 if (!first)
                 {
                     var me = Process.GetCurrentProcess();
                     foreach (var p in Process.GetProcessesByName(me.ProcessName))
                         using (p)
-                            if (p.Id != me.Id && p.SessionId == me.SessionId && p.MainWindowTitle.StartsWith("Strata · ", StringComparison.Ordinal))
+                            if (p.Id != me.Id && p.SessionId == me.SessionId && p.MainWindowTitle.StartsWith("GPU Trend · ", StringComparison.Ordinal))
                             { ShowWindowAsync(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); break; }
                     return;
                 }
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.SystemDefault;
                 var app = new Application();
-                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Strata.Theme"))
+                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("GPUTrend.Theme"))
                     app.Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Load(stream));
                 app.Run(new MainForm());
             }

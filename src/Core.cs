@@ -204,7 +204,7 @@ namespace LabMon
 
         public static string Export(IEnumerable<Server> servers)
         {
-            var text = new StringBuilder("# Strata · " + T("profilesFile") + "\n");
+            var text = new StringBuilder("# GPU Trend · " + T("profilesFile") + "\n");
             foreach (var s in servers)
             {
                 text.Append("\n[").Append(s.HasDefaultName ? "" : s.Name).Append("]\nAddress = ").Append(s.Address)
@@ -294,7 +294,15 @@ namespace LabMon
     public class Mem { public long total, used, swap, swapfree; }
     public class Job { public int pid; public string user, cmd, program; public double? cpu, up, gmem; public bool? cpu_ready; public long? rss; public int[] gpu; }
     public class ComputeJob { public int pid; public string name, owner; public double? mem, sm, bw; }
-    public class Gpu { public int i; public string name; public double? util, mem, memtot, temp, power, pcap; public bool? processes_known; public ComputeJob[] procs; }
+    public class Gpu
+    {
+        public int i;
+        public string name;
+        public double? util, mem, memtot, temp, power, pcap;
+        public bool? processes_known;
+        public ComputeJob[] procs;
+        [ScriptIgnore] public double? MemoryPercent => memtot > 0 ? 100 * mem / memtot : null;
+    }
     public class Snapshot
     {
         public double ts, up, cost, interval;

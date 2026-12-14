@@ -19,7 +19,7 @@ namespace LabMon
 
         static Locale()
         {
-            using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Strata.Strings")))
+            using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("GPUTrend.Strings")))
             {
                 Codes = reader.ReadLine().Split('\t').Skip(1).ToArray();
                 string line;
@@ -72,10 +72,10 @@ namespace LabMon
         public static TException Fault<TException>(string key, Func<string, TException> create, params object[] values) where TException : Exception
         {
             var error = create(T(key, values));
-            error.Data["Strata.Message"] = key;
-            error.Data["Strata.Values"] = values;
+            error.Data["GPUTrend.Message"] = key;
+            error.Data["GPUTrend.Values"] = values;
             return error;
         }
-        public static string Describe(Exception error) => error.Data["Strata.Message"] is string key ? T(key, (object[])error.Data["Strata.Values"]) : error.Message;
+        public static string Describe(Exception error) => error.Data["GPUTrend.Message"] is string key ? T(key, (object[])error.Data["GPUTrend.Values"]) : error.Message;
     }
 }
