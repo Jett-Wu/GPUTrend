@@ -16,13 +16,13 @@ Watch your PC and multiple Linux servers from one window. The sidebar shows the 
     <source media="(max-width: 600px)" srcset="assets/gputrend-overview-compact.webp"/>
     <img src="assets/gputrend-overview.webp" width="1100" alt="GPU Trend in dark mode with two A100 GPUs, system resources and usage by user">
   </picture></a><br>
-  <sub>Sample data · GPU 0 is computing 76% of the time and using 57% of its memory.</sub>
+  <sub>Sample data · On each GPU tab, the number shows compute utilization and the amber bar shows VRAM usage.</sub>
 </p>
 
 ### From a spike to a process
 
 - **Compare hosts.** Switch with <kbd>Ctrl</kbd> + <kbd>Tab</kbd>. Each active host keeps the last 60 seconds in memory. Hover over a chart to compare all metrics at the same instant.
-- **Trace usage.** Click the compute process count to filter by GPU, or select a user to see their jobs. Press <kbd>Ctrl</kbd> + <kbd>F</kbd> to search the current table.
+- **Trace usage.** Pick a GPU or user, then press <kbd>Ctrl</kbd> + <kbd>F</kbd> to search. Open a process to keep its row in place as the numbers change.
 
 <p align="center">
   <a href="assets/gputrend-processes.webp"><picture>
@@ -42,7 +42,7 @@ Double-click `GPUTrend.exe` on **Windows 10 (1903+) or Windows 11** with **.NET 
 | Monitor | First connection |
 | --- | --- |
 | This PC | Choose **Monitor this Windows PC**. |
-| Linux server | Drop a TXT or JSON profile list onto the welcome screen, or choose **Add manually** and enter the collector address. Existing Strata profiles still work. |
+| Linux server | Drop a TXT or JSON profile list into the main window, or choose **Add manually** and enter the collector address. Existing Strata profiles still work. |
 
 The **access token** is the passcode set by the person running the collector. Remembered tokens are encrypted for your Windows account. **Export profiles** shares the list without tokens.
 
@@ -70,13 +70,13 @@ The **access token** is the passcode set by the person running the collector. Re
     <source media="(max-width: 600px)" srcset="assets/gputrend-overview-compact-zh.webp"/>
     <img src="assets/gputrend-overview-zh.webp" width="1100" alt="深色模式下的两张 A100 显卡、系统资源和用户占用">
   </picture></a><br>
-  <sub>示例数据 · GPU 0 在采样期间有 76% 的时间执行计算，显存占用了 57%。</sub>
+  <sub>示例数据 · 显卡按钮上的数字表示计算利用率，橙色细条表示显存占比。</sub>
 </p>
 
 ### 从曲线查到实验进程
 
 - **对比主机**　按 <kbd>Ctrl</kbd> + <kbd>Tab</kbd> 切换服务器，已连接的主机继续采样，最近 60 秒的曲线只保留在内存中。鼠标悬停在曲线上，就能对照同一时刻的各项读数。
-- **查找进程**　点「计算进程」下的数字，只看当前显卡上的进程。也可以点用户名查看该用户的实验，按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 搜索当前表格。
+- **查找进程**　选显卡或用户名缩小范围，按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 搜索。展开进程查看启动命令时，该行位置固定，读数继续更新。
 
 <p align="center">
   <a href="assets/gputrend-processes-zh.webp"><picture>
@@ -96,7 +96,7 @@ The **access token** is the passcode set by the person running the collector. Re
 | 监控对象 | 首次连接 |
 | --- | --- |
 | 本机 | 点「监控这台 Windows 电脑」。 |
-| Linux 服务器 | 把 TXT 或 JSON 配置列表拖入欢迎页，或点「手动添加」填写采集端地址。原有的 Strata 配置可直接沿用。 |
+| Linux 服务器 | 把 TXT 或 JSON 配置列表拖入主窗口，或点「手动添加」填写采集端地址。原有的 Strata 配置可直接沿用。 |
 
 **访问令牌**是部署采集端的人设置的监控口令。勾选「在此电脑免密登录」后，口令由当前 Windows 账户加密保存。「导出配置」只分享服务器列表，不包含口令。
 

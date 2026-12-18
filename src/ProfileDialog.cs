@@ -19,7 +19,6 @@ namespace LabMon
         readonly PasswordBox token = new PasswordBox { MaxLength = 2048 };
         readonly TextBox ssh = new TextBox { MaxLength = 254 };
         readonly CheckBox auth = Check("needsToken"), remember = Check("remember"), legacy = Check("legacy");
-        readonly TextBlock error = Text("", 13, "Danger");
         static CheckBox Check(string key)
         {
             var label = Caption(key);
@@ -44,20 +43,27 @@ namespace LabMon
             AutomationProperties.SetName(name, T("displayName"));
             AutomationProperties.SetName(address, T("address"));
             AutomationProperties.SetName(token, T("token"));
-            token.ToolTip = T("verifyHint");
+            AutomationProperties.SetHelpText(token, T("verifyHint"));
             AutomationProperties.SetName(ssh, T("ssh"));
-            var p = new StackPanel { Margin = new Thickness(25, 18, 25, 22) };
-            Content = new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var p = new StackPanel { Margin = new Thickness(25, 18, 25, 4) };
+            var layout = new Grid();
+            layout.RowDefinitions.Add(new RowDefinition());
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Add(layout, new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+            Content = layout;
             p.Children.Add(Row(Icon("server", 22, "Accent"), Text(Title, 22, "Ink", true).Gap(10)).Gap(0, 0, 0, 12));
             p.Children.Add(Caption("displayName", 13, "Sub", true).Gap(0, 3, 0, 4));
             p.Children.Add(name);
+            var error = Text("", 13, "Danger").Gap(0, 4);
+            error.TextWrapping = TextWrapping.Wrap;
+            void ClearError() => (error.Parent as Panel)?.Children.Remove(error);
             var local = Check("watchLocal");
             local.IsChecked = source?.IsLocal == true;
             p.Children.Add(local.Gap(0, 12, 0, 2));
             var remote = new StackPanel { Visibility = local.IsChecked == true ? Visibility.Collapsed : Visibility.Visible };
             p.Children.Add(remote);
-            local.Checked += (_, __) => remote.Visibility = Visibility.Collapsed;
-            local.Unchecked += (_, __) => remote.Visibility = Visibility.Visible;
+            local.Checked += (_, __) => { ClearError(); remote.Visibility = Visibility.Collapsed; };
+            local.Unchecked += (_, __) => { ClearError(); remote.Visibility = Visibility.Visible; };
             remote.Children.Add(Caption("address", 13, "Sub", true).Gap(0, 12, 0, 4));
             remote.Children.Add(address);
             remote.Children.Add(Text(T("exampleAddress", "http://127.0.0.1:8787"), 12, "Muted").Gap(0, 3));
@@ -66,20 +72,43 @@ namespace LabMon
             remote.Children.Add(fields);
             fields.Children.Add(Caption("token", 13, "Sub", true).Gap(0, 3, 0, 4));
             fields.Children.Add(token);
+            var hint = Caption("verifyHint", 12, "Muted");
+            hint.TextWrapping = TextWrapping.Wrap;
+            fields.Children.Add(hint.Gap(0, 3));
             fields.Children.Add(remember.Gap(0, 10, 0, 4));
-            fields.Children.Add(legacy.Gap(0, 4, 0, 4));
+            var options = new StackPanel();
+            var arrow = Icon("chev", 14, "Sub");
+            arrow.RenderTransformOrigin = new Point(.5, .5);
+            void Expand(bool open)
+            {
+                options.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                arrow.RenderTransform = new System.Windows.Media.RotateTransform(open ? 90 : 0);
+            }
+            var advanced = Button("", () => Expand(options.Visibility != Visibility.Visible), null, "Soft");
+            advanced.Content = Pair(Caption("advanced", 13, "Sub", true), arrow);
+            advanced.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            Bind(advanced, AutomationProperties.NameProperty, "advanced");
+            remote.Children.Add(advanced.Gap(0, 10));
+            remote.Children.Add(options);
             var sshLabel = Caption("sshOptional", 13, "Sub", true);
             sshLabel.TextWrapping = TextWrapping.Wrap;
-            remote.Children.Add(sshLabel.Gap(0, 12, 0, 4));
-            remote.Children.Add(ssh);
+            options.Children.Add(sshLabel.Gap(0, 10, 0, 4));
+            options.Children.Add(ssh);
+            options.Children.Add(legacy.Gap(0, 10, 0, 4));
             ssh.Text = source?.SshTarget ?? "";
-            error.TextWrapping = TextWrapping.Wrap;
-            error.Visibility = Visibility.Collapsed;
-            p.Children.Add(error.Gap(0, 8));
+            Expand(ssh.Text.Length > 0 || source?.Legacy == true);
+
+            name.TextChanged += (_, __) => ClearError();
+            address.TextChanged += (_, __) => ClearError();
+            ssh.TextChanged += (_, __) => ClearError();
+            token.PasswordChanged += (_, __) => ClearError();
             var cancel = Button("cancel", () => DialogResult = false);
             cancel.IsCancel = true;
             var save = Button("save", () =>
             {
+                ClearError();
+                Control field = local.IsChecked == true ? (Control)local : address;
+                if (name.Text.Trim().Any(char.IsControl)) field = name;
                 try
                 {
                     var s = Server.Create(name.Text, local.IsChecked == true ? Server.LocalAddress : address.Text, auth.IsChecked == true);
@@ -88,14 +117,24 @@ namespace LabMon
                     s.Legacy = s.RequireToken && legacy.IsChecked == true;
                     if (!s.IsLocal)
                     {
+                        field = ssh;
                         s.SshTarget = Server.ValidateSsh(ssh.Text);
-                        s.SetLogin(token.Password, remember.IsChecked == true, source);
+                        field = token;
+                        if (s.RequireToken) s.SetLogin(token.Password, remember.IsChecked == true, source);
                     }
                     Result = s;
                     DialogResult = true;
                 }
                 catch (Exception ex) when (ex is FormatException || ex is CryptographicException)
-                { error.Text = ex.Message; error.Visibility = Visibility.Visible; }
+                {
+                    if (field == ssh) Expand(true);
+                    var siblings = ((Panel)field.Parent).Children;
+                    error.Text = ex.Message;
+                    siblings.Insert(siblings.IndexOf(field) + 1, error);
+                    UpdateLayout();
+                    field.Focus();
+                    error.BringIntoView();
+                }
             }, null, "Accent", "OnAccent");
             save.IsDefault = true;
             var del = Button("delete", () =>
@@ -105,11 +144,16 @@ namespace LabMon
             }, null, null, "Danger");
             del.Visibility = source == null ? Visibility.Collapsed : Visibility.Visible;
             del.HorizontalAlignment = HorizontalAlignment.Left;
-            p.Children.Add(Pair(del, Row(cancel, save.Gap(7))).Gap(0, 17));
-            auth.Checked += (_, __) => fields.Visibility = Visibility.Visible;
-            auth.Unchecked += (_, __) => fields.Visibility = Visibility.Collapsed;
+            Add(layout, Pair(del, Row(cancel, save.Gap(7))).Gap(25, 12, 25, 18), 0, 1);
+            void UpdateAuth()
+            {
+                ClearError();
+                fields.Visibility = legacy.Visibility = auth.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            }
             auth.IsChecked = source?.RequireToken ?? true;
-            fields.Visibility = auth.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            auth.Checked += (_, __) => UpdateAuth();
+            auth.Unchecked += (_, __) => UpdateAuth();
+            UpdateAuth();
             name.Text = source?.HasDefaultName == true ? "" : source?.Name ?? "";
             address.Text = source?.IsLocal == true ? "" : source?.Address ?? "";
             token.Password = source?.Token ?? "";
@@ -129,7 +173,7 @@ namespace LabMon
             remember.IsChecked = source?.Remember == true || source?.RememberAfterLogin == true;
             remember.ToolTip = T("rememberHint");
             legacy.IsChecked = source?.Legacy ?? false;
-            Loaded += (_, __) => Keyboard.Focus(name);
+            Loaded += (_, __) => Keyboard.Focus(source == null ? address : name);
         }
     }
 }

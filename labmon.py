@@ -120,7 +120,7 @@ class Gpus:
 
     def collect(self):
         try:
-            chips = self.query("gpu", "index,uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit")
+            chips = self.query("gpu", "index,uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,memory.free")
             try:
                 tasks = self.query("compute-apps", "gpu_uuid,pid,process_name,used_gpu_memory")
             except (OSError, subprocess.SubprocessError):
@@ -135,10 +135,10 @@ class Gpus:
             activity, reported = self.activity() if chips else ({}, set())
             devices = []
             for row in chips:
-                if len(row) != 9 or not row[0].strip().isdigit():
+                if len(row) != 10 or not row[0].strip().isdigit():
                     continue
                 index, uuid, name, *values = (x.strip() for x in row)
-                util, used, total, temp, watts, limit = map(number, values)
+                util, used, total, temp, watts, limit, free = map(number, values)
                 index = int(index)
                 processes = {task["pid"]: task for task in by_uuid.get(uuid, ())}
                 for (card, pid), measured in activity.items():
@@ -148,7 +148,7 @@ class Gpus:
                     task.update(sm=measured["sm"], bw=measured["bw"])
                     if task["mem"] is None:
                         task["mem"] = measured["mem"]
-                devices.append(dict(i=int(index), name=name, util=util, mem=used, memtot=total, temp=temp,
+                devices.append(dict(i=int(index), name=name, util=util, mem=used, memtot=total, memfree=free, temp=temp,
                                     power=watts, pcap=limit, procs=list(processes.values()),
                                     processes_known=tasks is not None or index in reported))
             result = (devices, "ok" if devices else "absent")
@@ -162,6 +162,8 @@ class Gpus:
         with self.lock:
             now = time.monotonic()
             if self.smi and not self.closed and not self.active and now - self.last >= self.interval:
+                if now - self.last > max(6, 3 * self.interval):
+                    self.result = ([], "pending")
                 self.active, self.last = True, now
                 self.worker = threading.Thread(target=self.collect, daemon=True)
                 self.worker.start()

@@ -172,6 +172,7 @@ namespace LabMon
             rail.RowDefinitions.Add(new RowDefinition());
             rail.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             serverList = new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            serverList.SetResourceReference(ScrollViewer.TemplateProperty, "DashboardScrollTemplate");
             footer = Box(foot, "Sidebar", 0);
             footer.BorderThickness = new Thickness(0, 1, 0, 0);
             Color(footer, Border.BorderBrushProperty, "Line");
@@ -237,7 +238,19 @@ namespace LabMon
             noticePopup.IsHitTestVisible = false;
             noticePopup.Visibility = Visibility.Collapsed;
             Add(center, noticePopup, 0, 1);
+            Deactivated += (_, __) => dashboard?.EndInspection();
             PreviewKeyDown += HandleShortcuts;
+            AllowDrop = true;
+            PreviewDragOver += (_, e) => {
+                if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+                e.Effects = !Topmost && SingleFile(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            PreviewDrop += (_, e) => {
+                if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+                e.Handled = true;
+                if (!Topmost && SingleFile(e) is string file) ImportFile(file);
+            };
             page.Children.Add(body);
             scroll.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) LayoutShell(); };
             SizeChanged += (_, __) => LayoutShell();
@@ -246,7 +259,10 @@ namespace LabMon
                 if (WindowState == WindowState.Minimized)
                 { minimized = true; foreach (var session in sessions.Values) session.Stop(); }
                 else if (minimized)
-                { minimized = false; foreach (var session in sessions.Values) session.Start(); }
+                {
+                    minimized = false;
+                    foreach (var session in sessions.Values) { session.Start(); Display(session, false); }
+                }
             };
             noticeTimer.Tick += (_, __) => { noticeTimer.Stop(); noticePopup.Visibility = Visibility.Collapsed; noticeText = null; };
             Loaded += (_, __) => { LayoutShell(); SelectServer(settings.Servers.FirstOrDefault()); if (loadError != null) Note(() => T("loadConfigError", Describe(loadError))); };
@@ -323,7 +339,7 @@ namespace LabMon
         }
         void ToggleCompact()
         {
-            if (current == null) return;
+            if (current == null || (!Topmost && view == "login")) return;
             if (!Topmost)
             {
                 if (view == "data") selected.View.Offset = scroll.VerticalOffset;
@@ -352,7 +368,7 @@ namespace LabMon
             LayoutShell();
             UpdateActions();
             selected?.SetForeground(!Topmost);
-            if (selected != null) Display(selected, true);
+            if (selected != null && view != "login") Display(selected, true);
         }
         void HandleShortcuts(object sender, KeyEventArgs e)
         {
@@ -429,7 +445,7 @@ namespace LabMon
             foot.Children.Add(theme);
             Add(rail, footer, 0, 3);
         }
-        static ContextMenu PopupMenu(Button below = null)
+        internal static ContextMenu PopupMenu(Button below = null)
         {
             var menu = new ContextMenu();
             menu.SetResourceReference(StyleProperty, "PopupMenu");
@@ -631,9 +647,6 @@ namespace LabMon
             upload.Children.Add(choices.Gap(0, 16));
             var zone = Box(upload, "Surface", 12, 22, "Line");
             zone.Margin = new Thickness(0, 14, 0, 0);
-            zone.AllowDrop = true;
-            zone.DragOver += (_, e) => { e.Effects = SingleFile(e) != null ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-            zone.Drop += (_, e) => { string file = SingleFile(e); if (file != null) ImportFile(file); e.Handled = true; };
             layout.Children.Add(zone);
             body.Content = layout;
             Appear(layout);
@@ -641,7 +654,9 @@ namespace LabMon
         static string SingleFile(DragEventArgs e)
         {
             var files = e.Data.GetData(DataFormats.FileDrop) as string[];
-            return files?.Length == 1 ? files[0] : null;
+            if (files?.Length != 1) return null;
+            string ext = Path.GetExtension(files[0]);
+            return ext.Equals(".txt", StringComparison.OrdinalIgnoreCase) || ext.Equals(".json", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
         }
         void RememberLogin(Server profile)
         {
@@ -663,7 +678,10 @@ namespace LabMon
             var history = session.History;
             var snap = history.Latest;
             string error = session.Error;
-            retry.Visibility = snap != null && error != null ? Visibility.Visible : Visibility.Collapsed;
+            pill.ToolTip = snap != null && session.State != "live"
+                ? T("lastSample", history.ReceivedAt.ToString("T", Locale.Culture)) + (error == null ? "" : "\n" + error)
+                : error;
+            retry.Visibility = (snap != null || Topmost) && error != null ? Visibility.Visible : Visibility.Collapsed;
             if (snap == null)
             {
                 if (session.Paused)
@@ -717,7 +735,7 @@ namespace LabMon
         void UpdateActions()
         {
             actions.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
-            pauseButton.Visibility = view == "login" ? Visibility.Collapsed : Visibility.Visible;
+            compact.Visibility = pauseButton.Visibility = view == "login" ? Visibility.Collapsed : Visibility.Visible;
             string mode = Topmost ? "expand" : "pin";
             SetButtonContent(compact, mode, mode, iconOnly: true);
             bool paused = selected?.Paused == true;
@@ -727,12 +745,23 @@ namespace LabMon
         void Retry() { if (selected != null) { selected.Retry(); Display(selected, false); } }
         void ShowMessage(string label, string sub, string glyph, bool retry)
         {
-            if (view == label && messageDetail == sub)
+            if (view == label && messageDetail == sub && (body.Content is StackPanel) == Topmost)
                 return;
             view = label;
             messageDetail = sub;
             dashboard = null;
             var p = new StackPanel { Margin = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left };
+            if (Topmost)
+            {
+                p.Children.Add(Caption(label, 16, "Ink", true));
+                var summary = Text(sub, 13, "Sub");
+                summary.TextWrapping = TextWrapping.Wrap;
+                summary.MaxHeight = 76;
+                summary.ToolTip = sub;
+                p.Children.Add(summary.Gap(0, 6));
+                body.Content = p;
+                return;
+            }
             p.Children.Add(Ui.Icon(glyph, 25, "Accent").AlignLeft());
             var message = Caption(label, 20, "Ink", true);
             message.TextWrapping = TextWrapping.Wrap;
@@ -748,6 +777,9 @@ namespace LabMon
         {
             view = "login";
             dashboard = null;
+            if (Topmost) ToggleCompact();
+            scroll.ScrollToTop();
+            pill.ToolTip = meta.ToolTip = null;
             retry.Visibility = Visibility.Collapsed;
             SetStatus("authRequired");
             UpdateActions();
@@ -760,10 +792,14 @@ namespace LabMon
             var pass = new PasswordBox { MaxWidth = 340, MaxLength = 2048, HorizontalAlignment = HorizontalAlignment.Stretch };
             Bind(pass, AutomationProperties.NameProperty, "token");
             pass.Loaded += (_, __) => { if (IsActive) pass.Focus(); };
-            var column = new StackPanel { MinWidth = 265, MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Left };
+            var column = new StackPanel();
             column.Children.Add(pass);
             var remember = new CheckBox { IsChecked = current.Remember || current.RememberAfterLogin };
-            Bind(remember, ContentControl.ContentProperty, "remember");
+            var label = Caption("remember");
+            label.TextWrapping = TextWrapping.Wrap;
+            remember.Content = label;
+            Bind(remember, AutomationProperties.NameProperty, "remember");
+            Bind(remember, ToolTipProperty, "rememberHint");
             column.Children.Add(remember.Gap(0, 9));
             Action connect = () =>
             {
@@ -776,10 +812,15 @@ namespace LabMon
                 catch (Exception ex) { Alert(T("saveTokenError"), ex.Message); return; }
                 ApplyProfile(current, next);
             };
-            column.Children.Add(Button("connect", connect, "arrow", "Accent", "OnAccent").AlignLeft().Gap(0, 13));
+            var submit = Button("connect", connect, "arrow", "Accent", "OnAccent");
+            submit.IsEnabled = false;
+            pass.PasswordChanged += (_, __) => submit.IsEnabled = !string.IsNullOrWhiteSpace(pass.Password);
+            column.Children.Add(submit.AlignLeft().Gap(0, 13));
             pass.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; connect(); } };
             p.Children.Add(column.Gap(0, 14));
-            body.Content = Box(p, "Surface", 13, 20, "Line");
+            var card = Box(p, "Surface", 13, 20, "Line");
+            card.MaxWidth = 382;
+            body.Content = card;
         }
     }
 

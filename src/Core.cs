@@ -74,8 +74,8 @@ namespace LabMon
         internal void SetLogin(string value, bool remember, Server saved = null)
         {
             SetToken(value, false);
-            if (!remember || Token.Length == 0) return;
-            if (saved?.Remember == true && saved.Address == Address && saved.Legacy == Legacy && saved.Token == Token)
+            if (!RequireToken || !remember) return;
+            if (Token.Length > 0 && saved?.Remember == true && saved.Address == Address && saved.Legacy == Legacy && saved.Token == Token)
             { Secret = saved.Secret; Remember = true; }
             else RememberAfterLogin = true;
         }
@@ -298,7 +298,7 @@ namespace LabMon
     {
         public int i;
         public string name;
-        public double? util, mem, memtot, temp, power, pcap;
+        public double? util, mem, memtot, memfree, temp, power, pcap;
         public bool? processes_known;
         public ComputeJob[] procs;
         [ScriptIgnore] public double? MemoryPercent => memtot > 0 ? 100 * mem / memtot : null;

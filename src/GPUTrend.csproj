@@ -9,7 +9,7 @@
     <Product>GPU Trend</Product>
     <AssemblyTitle>GPU Trend · Performance Monitor</AssemblyTitle>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../assets/gputrend.ico</ApplicationIcon>
     <DebugType>none</DebugType>

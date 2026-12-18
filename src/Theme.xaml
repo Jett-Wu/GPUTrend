@@ -58,7 +58,26 @@
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="CheckBox">
-    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+      <DockPanel Background="Transparent" MinHeight="22">
+        <Border x:Name="box" Width="16" Height="16" CornerRadius="4" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Muted}" BorderThickness="1">
+          <Path x:Name="tick" Visibility="Hidden" Data="M2,6 L5,9 11,2" Stroke="{DynamicResource OnAccent}" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+      </DockPanel>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="box" Property="Background" Value="{DynamicResource Accent}"/>
+          <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+          <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+        </Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Opacity" Value=".7"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="ToolTip">
     <Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="11,8"/>

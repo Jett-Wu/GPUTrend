@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -32,17 +33,24 @@ namespace LabMon
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceGetComputeRunningProcesses_v3(IntPtr device, ref uint count, [Out] ComputeProcess[] entries);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceGetProcessUtilization(IntPtr device, [Out] Activity[] samples, ref uint count, ulong after);
 
-        bool attempted, initialized;
+        bool initialized;
+        long retryAfter;
         public string Status { get; private set; } = "absent";
 
         public Gpu[] Read()
         {
-            var cards = new List<Gpu>();
+            if (Stopwatch.GetTimestamp() < retryAfter) return Array.Empty<Gpu>();
             try
             {
-                if (!attempted) { attempted = true; initialized = nvmlInit_v2() == 0; }
-                if (!initialized) return cards.ToArray();
-                if (nvmlDeviceGetCount_v2(out uint count) != 0) { Status = "unavailable"; return cards.ToArray(); }
+                if (!initialized) initialized = nvmlInit_v2() == 0;
+                if (!initialized || nvmlDeviceGetCount_v2(out uint count) != 0)
+                {
+                    Shutdown();
+                    Status = "unavailable";
+                    retryAfter = Stopwatch.GetTimestamp() + 15 * Stopwatch.Frequency;
+                    return Array.Empty<Gpu>();
+                }
+                var cards = new List<Gpu>();
                 for (uint i = 0; i < count; i++)
                 {
                     if (nvmlDeviceGetHandleByIndex_v2(i, out var device) != 0) continue;
@@ -51,7 +59,7 @@ namespace LabMon
                     var card = new Gpu { i = (int)i, name = name.Length > 0 ? name.ToString() : "NVIDIA GPU" };
                     if (nvmlDeviceGetUtilizationRates(device, out var util) == 0) card.util = util.Gpu;
                     if (nvmlDeviceGetMemoryInfo(device, out var memory) == 0)
-                    { card.mem = memory.Used / MiB; card.memtot = memory.Total / MiB; }
+                    { card.mem = memory.Used / MiB; card.memtot = memory.Total / MiB; card.memfree = memory.Free / MiB; }
                     if (nvmlDeviceGetTemperature(device, 0, out uint temperature) == 0) card.temp = temperature;
                     if (nvmlDeviceGetPowerUsage(device, out uint power) == 0) card.power = power / 1000d;
                     card.procs = Jobs(device);
@@ -59,11 +67,14 @@ namespace LabMon
                     cards.Add(card);
                 }
                 Status = cards.Count > 0 ? "ok" : count == 0 ? "absent" : "unavailable";
+                return cards.ToArray();
             }
-            catch (DllNotFoundException) { Status = "absent"; }
-            catch (EntryPointNotFoundException) { Status = "unavailable"; }
-            catch (BadImageFormatException) { Status = "unavailable"; }
-            return cards.ToArray();
+            catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException)
+            {
+                Status = ex is DllNotFoundException ? "absent" : "unavailable";
+                retryAfter = long.MaxValue;
+                return Array.Empty<Gpu>();
+            }
         }
 
         static ComputeJob[] Jobs(IntPtr device)
@@ -104,6 +115,7 @@ namespace LabMon
                 { job.sm = sample.Sm <= 100 ? (double?)sample.Sm : null; job.bw = sample.Memory <= 100 ? (double?)sample.Memory : null; }
         }
 
-        public void Dispose() { if (initialized) { nvmlShutdown(); initialized = false; } }
+        void Shutdown() { if (initialized) { nvmlShutdown(); initialized = false; } }
+        public void Dispose() => Shutdown();
     }
 }

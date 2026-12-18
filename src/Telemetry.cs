@@ -14,14 +14,20 @@ namespace LabMon
         public int SelectedGpu = -1;
         public DateTime ReceivedAt { get; private set; }
         public bool Interrupted { get; set; }
-        // All system series share timestamps. A gap has no value to inspect.
+        public double MaxGap => Math.Max(3.5, Latest.interval * 2.5);
+
+        // Snap to a recorded point only on a drawn segment or immediately beside its endpoint.
         public int Nearest(double time)
         {
             if (Cpu.Count == 0) return -1;
             int i = Cpu.Count - 1;
             while (i > 0 && time < (Cpu[i].Time + Cpu[i - 1].Time) / 2) i--;
             var point = Cpu[i];
-            return double.IsNaN(point.Value) || Math.Abs(point.Time - time) > Math.Max(.75, Latest.interval * .75) ? -1 : i;
+            if (double.IsNaN(point.Value)) return -1;
+            if (Math.Abs(time - point.Time) <= .5) return i;
+            int j = time < point.Time ? i - 1 : i + 1;
+            return j >= 0 && j < Cpu.Count && !double.IsNaN(Cpu[j].Value) &&
+                Math.Abs(Cpu[j].Time - point.Time) <= MaxGap ? i : -1;
         }
         static void Push(List<Reading> list, double t, double? v)
         {
@@ -88,7 +94,16 @@ namespace LabMon
             var t = TimeSpan.FromSeconds(Math.Max(0, Math.Min(seconds, 3153600000)));
             return t.Days > 0 ? T("daysHours", t.Days, t.Hours) : t.Hours > 0 ? T("hoursMins", t.Hours, t.Minutes) : t.Minutes > 0 ? T("minutes", t.Minutes) : T("seconds", t.Seconds);
         }
-        public static string Vram(Gpu g) => g.mem == null && g.memtot == null ? "—" : N(g.mem / 1024, "0.#") + " / " + N(g.memtot / 1024, "0.#") + " GiB";
+        public static string Vram(Gpu g)
+        {
+            if (g.mem == null && g.memtot == null) return "—";
+            if (g.mem > 0 && g.mem < 102.4)
+                return Bytes(g.mem.Value * 1048576) + " / " + N(g.memtot / 1024, "0.#") + " GiB";
+            return N(g.mem / 1024, "0.#") + " / " + N(g.memtot / 1024, "0.#") + " GiB";
+        }
+        public static string Free(Gpu g) => g.memfree >= 0 ? T("freeVram", Bytes(g.memfree.Value * 1048576)) :
+            g.memtot > 0 && g.mem.HasValue
+            ? T("freeVram", "≈ " + Bytes(Math.Max(0, g.memtot.Value - g.mem.Value) * 1048576)) : null;
         public static string Model(string name) => (name ?? "GPU").Replace("NVIDIA ", "").Replace("-SXM4-", " · ").Replace("-SXM5-", " · ");
     }
 }

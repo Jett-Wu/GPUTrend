@@ -90,6 +90,8 @@ namespace LabMon
             var jobs = data.procs.GroupBy(p => p.pid).ToDictionary(g => g.Key, g => g.First());
             foreach (var card in data.gpu)
             {
+                // An older SSH sample must not bring back a process that has already exited.
+                bool known = card.procs != null && card.processes_known != false;
                 var tasks = (card.procs ?? Array.Empty<ComputeJob>()).GroupBy(p => p.pid).ToDictionary(g => g.Key, g => g.First());
                 foreach (var pair in report.Samples.Where(p => p.Key.Item1 == card.i))
                 {
@@ -100,7 +102,7 @@ namespace LabMon
                         if (sample.bw.HasValue) task.bw = sample.bw;
                         if (!task.mem.HasValue) task.mem = sample.mem;
                     }
-                    else tasks.Add(sample.pid, sample);
+                    else if (!known) tasks.Add(sample.pid, sample);
                 }
                 if (report.Cards.Contains(card.i)) card.processes_known = true;
                 if (card.procs != null || card.processes_known == true || tasks.Count > 0)

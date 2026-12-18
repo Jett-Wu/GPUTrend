@@ -296,7 +296,7 @@ namespace LabMon
             primary = values;
             secondary = other;
             limit = scale;
-            maxGap = Math.Max(3.5, data.Latest.interval * 2.5);
+            maxGap = data.MaxGap;
             End = data.End;
             InvalidateVisual();
         }

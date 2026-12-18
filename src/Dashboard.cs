@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using static LabMon.Ui;
@@ -43,6 +44,7 @@ namespace LabMon
     sealed class CompactPanel : StackPanel
     {
         readonly Button device;
+        readonly FrameworkElement arrow = Icon("chev", 14, "HeroCompute");
         readonly TextBlock load = Text("", 17, "HeroCompute", true), memory = Text("", 14, "HeroMemory", true);
         readonly TextBlock system = Text("", 13, "Ink", true), network = Text("", 13, "Sub");
         readonly Trend plot = new Trend { Hero = true, Height = 70, Tint = "HeroCompute", Other = "HeroMemory" };
@@ -56,12 +58,12 @@ namespace LabMon
                 history.SelectedGpu = cards[(i + 1) % cards.Length].i;
                 Refresh(history);
             });
-            device.Content = Icon("chev", 14, "HeroCompute");
-            device.Padding = new Thickness(3);
-            Bind(device, ToolTipProperty, "nextGpu");
-            Bind(device, System.Windows.Automation.AutomationProperties.NameProperty, "nextGpu");
+            device.Content = Row(load, arrow.Gap(3));
+            device.Padding = new Thickness(0, 2, 5, 2);
+            device.HorizontalAlignment = HorizontalAlignment.Left;
+            device.MinHeight = 26;
             Bind(plot, ToolTipProperty, "last60");
-            Children.Add(Pair(Row(load, device.Gap(3)), memory));
+            Children.Add(Pair(device, memory));
             Children.Add(plot.Gap(0, 7, 0, 9));
             Children.Add(Pair(system, network));
         }
@@ -73,13 +75,45 @@ namespace LabMon
             var gpu = snap.gpu.FirstOrDefault(c => c.i == data.SelectedGpu);
             string cpu = "CPU  " + Usage.Percent(snap.cpu.busy);
             string ram = T("ram") + "  " + Usage.Percent(data.Mem.Last().Value);
-            device.Visibility = snap.gpu.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+            bool multiple = snap.gpu.Length > 1;
+            arrow.Visibility = multiple ? Visibility.Visible : Visibility.Collapsed;
+            device.IsHitTestVisible = device.Focusable = multiple;
             load.Text = gpu == null ? cpu : "GPU " + gpu.i + "   " + Usage.Percent(gpu.util);
+            Tip(device, multiple ? load.Text + "  ·  " + T("nextGpu") : load.Text);
             memory.Text = gpu == null ? ram : T("vram") + "  " + Fmt.Vram(gpu);
+            memory.ToolTip = gpu == null ? Fmt.Bytes(snap.mem.used) + " / " + Fmt.Bytes(snap.mem.total) : Fmt.Free(gpu);
             system.Text = gpu == null ? "↓  " + Fmt.Bytes(snap.net[0], true) : cpu + "     " + ram;
             network.Text = gpu == null ? "↑  " + Fmt.Bytes(snap.net[1], true) : "↓↑  " + Fmt.Bytes(snap.net.Sum(), true);
             var pair = gpu == null ? null : data.Cards[gpu.i];
             plot.Update(data, pair?[0] ?? data.Cpu, pair?[1] ?? data.Mem);
+        }
+    }
+
+    sealed class GpuTab : StackPanel
+    {
+        readonly TextBlock label = new TextBlock { TextAlignment = TextAlignment.Center };
+        readonly Border track;
+        readonly ScaleTransform fill = new ScaleTransform(0, 1);
+        readonly bool dense;
+
+        public GpuTab(bool dense)
+        {
+            this.dense = dense;
+            label.FontSize = dense ? 12 : 13;
+            Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
+            Children.Add(label);
+            var bar = Box(null, "Memory", 1);
+            bar.RenderTransform = fill;
+            track = Box(bar, "HeroLine", 1);
+            track.Height = 2;
+            Children.Add(track.Gap(2, 3, 2));
+        }
+
+        public void Update(Gpu card)
+        {
+            label.Text = (dense ? "#" : "GPU ") + card.i + (dense ? " " : "  ") + Usage.Percent(card.util);
+            track.Visibility = card.MemoryPercent.HasValue ? Visibility.Visible : Visibility.Hidden;
+            fill.ScaleX = Math.Min(1, Math.Max(0, card.MemoryPercent.GetValueOrDefault() / 100));
         }
     }
 
@@ -115,7 +149,7 @@ namespace LabMon
         readonly Metric cpu = new Metric("cpuUsage", "chip", "Accent"), mem = new Metric("systemMemory", "memory", "Memory"), net = new Metric("netRate", "network", "Network");
         readonly WrapPanel cores = new WrapPanel();
         readonly Border coreBox;
-        readonly ProcessTable processes = new ProcessTable();
+        readonly ProcessTable processes;
         DashboardState view;
         int[] gpuIds = Array.Empty<int>();
         Snapshot snapshot;
@@ -123,10 +157,12 @@ namespace LabMon
         bool compactHero, compactResources;
         public Dashboard()
         {
+            processes = new ProcessTable(SelectGpu);
             var heading = Pair(Caption("gpuMonitor", 18, "Ink", true), tabs);
             heading.ColumnDefinitions[0].Width = GridLength.Auto;
             heading.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star);
-            tabs.Margin = new Thickness(12, 0, 0, 0);
+            heading.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            heading.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Children.Add(heading.Gap(0, 0, 0, 9));
             var dial = new Grid { Width = 106, Height = 106, Background = Brushes.Transparent };
             dial.Children.Add(gauge);
@@ -263,9 +299,15 @@ namespace LabMon
             ShowReadings();
         }
 
-        void EndInspection()
+        public void EndInspection()
         {
             inspecting = null;
+            HideReadings();
+        }
+
+        void HideReadings()
+        {
+            if (!readings.IsOpen) return;
             readings.IsOpen = false;
             foreach (var plot in plots)
             {
@@ -278,7 +320,7 @@ namespace LabMon
         {
             if (inspecting == null || history == null) return;
             int index = history.Nearest(history.End - (1 - fraction) * 60);
-            if (index < 0) { EndInspection(); return; }
+            if (index < 0) { HideReadings(); return; }
             double stamp = history.Cpu[index].Time;
             if (!refresh && inspecting.CursorTime == stamp && readings.IsOpen && readings.PlacementTarget == inspecting) return;
             foreach (var plot in plots)
@@ -295,7 +337,9 @@ namespace LabMon
                         Usage.Percent(pair[1][j].Value) + "\n";
             }
             var offset = (int)Math.Round(history.End - stamp);
-            readings.Content = (offset == 0 ? T("latest") : "−" + T("seconds", offset)) + "\n" + gpu +
+            string time = stamp >= 0 && stamp < 253402300800
+                ? DateTimeOffset.FromUnixTimeSeconds((long)stamp).ToLocalTime().ToString("HH:mm:ss", Locale.Culture) + "   ·   " : "";
+            readings.Content = time + (offset == 0 ? T("latest") : "−" + T("seconds", offset)) + "\n" + gpu +
                 "CPU    " + Usage.Percent(history.Cpu[index].Value) + "     " + T("ram") + "    " + Usage.Percent(history.Mem[index].Value) +
                 "\n↓   " + Fmt.Bytes(history.Rx[index].Value, true) + "     ↑   " + Fmt.Bytes(history.Tx[index].Value, true);
             readings.PlacementTarget = inspecting;
@@ -312,11 +356,16 @@ namespace LabMon
         }
         void LayoutTabs()
         {
-            if (gpuIds.Length < 2) return;
+            if (gpuIds.Length < 2 || ActualWidth <= 0) return;
             bool dense = gpuIds.Length > 4;
-            int columns = dense ? (ActualWidth < 730 ? 4 : 8) : (ActualWidth < 560 ? 2 : 4);
+            bool stacked = dense && ActualWidth < 460;
+            Grid.SetRow(tabs, stacked ? 1 : 0);
+            Grid.SetColumn(tabs, stacked ? 0 : 1);
+            Grid.SetColumnSpan(tabs, stacked ? 2 : 1);
+            tabs.Margin = stacked ? new Thickness(-4, 6, 0, 0) : new Thickness(12, 0, 0, 0);
+            int columns = dense ? (ActualWidth < 760 ? 4 : 8) : (ActualWidth < 574 ? 2 : 4);
             tabs.Columns = Math.Min(columns, gpuIds.Length);
-            tabs.Width = Math.Min(tabs.Columns * (dense ? 74 : 104), Math.Max(0, ActualWidth - 134));
+            tabs.Width = stacked ? ActualWidth + 4 : Math.Max(0, Math.Min(tabs.Columns * (dense ? 74 : 104), ActualWidth - 150));
         }
 
         void Reflow()
@@ -367,15 +416,10 @@ namespace LabMon
                 LayoutTabs();
                 foreach (int id in ids)
                 {
-                    var btn = Button("", () => {
-                        if (history.SelectedGpu == id) return;
-                        history.SelectedGpu = id;
-                        RefreshGpu();
-                        ShowReadings(true);
-                        processes.SetGpu(id);
-                    });
-                    btn.FontSize = ids.Length > 4 ? 12 : 14;
-                    btn.Padding = new Thickness(2, 4, 2, 4);
+                    var btn = Button("", () => SelectGpu(id));
+                    btn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                    btn.Padding = new Thickness(6, 4, 6, 5);
+                    btn.Content = new GpuTab(ids.Length > 4);
                     btn.Margin = new Thickness(4, 2, 0, 2);
                     tabs.Children.Add(btn);
                 }
@@ -391,6 +435,15 @@ namespace LabMon
             processes.Update(s, s.gpu.Length == 0 ? (int?)null : h.SelectedGpu);
             ShowReadings(true);
         }
+        void SelectGpu(int id)
+        {
+            if (history.SelectedGpu == id || !gpuIds.Contains(id)) return;
+            history.SelectedGpu = id;
+            RefreshGpu();
+            ShowReadings(true);
+            processes.SetGpu(id);
+        }
+
         void RefreshGpu()
         {
             int selected = history.SelectedGpu;
@@ -403,10 +456,11 @@ namespace LabMon
             {
                 var item = snapshot.gpu[i];
                 var b = (Button)tabs.Children[i];
-                string percent = Usage.Percent(item.util);
-                string title = gpuIds.Length > 4 ? "#" + item.i + " " + percent : "GPU " + item.i + "  " + percent;
-                if (!Equals(b.Content, title)) b.Content = title;
-                Tip(b, "GPU " + item.i + "  " + percent + " · " + Fmt.Model(item.name));
+                ((GpuTab)b.Content).Update(item);
+                string free = Fmt.Free(item);
+                Tip(b, "GPU " + item.i + "  ·  " + Fmt.Model(item.name) +
+                    "\n" + T("compute") + "  " + Usage.Percent(item.util) + "     " + T("vramRatio") + "  " + Usage.Percent(item.MemoryPercent) +
+                    "\n" + Fmt.Vram(item) + (free == null ? "" : "  ·  " + free));
                 bool active = item.i == selected;
                 if (!Equals(b.Tag, active))
                 {
@@ -425,7 +479,7 @@ namespace LabMon
             gauge.Value = g.util;
             util.Text = Usage.Percent(g.util);
             ratio.Text = Usage.Percent(g.MemoryPercent);
-            vram.ToolTip = g.memtot.HasValue && g.mem.HasValue ? T("freeVram", Fmt.Bytes(Math.Max(0, g.memtot.Value - g.mem.Value) * 1048576)) : null;
+            vram.ToolTip = Fmt.Free(g);
             vram.Text = Fmt.Vram(g);
             heat.Text = g.temp.HasValue ? Fmt.N(g.temp) + " °C" : "—";
             power.Text = g.power.HasValue ? Fmt.N(g.power) + " W" : "—";

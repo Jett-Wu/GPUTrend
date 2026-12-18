@@ -8,8 +8,10 @@ dark	深色	深色	Dark	Oscuro	Sombre	Dunkel	Escuro	ダーク	다크
 appTitle	GPU Trend · 性能监视器	GPU Trend · 效能監視器	GPU Trend · Performance Monitor	GPU Trend · Monitor de rendimiento	GPU Trend · Moniteur de performances	GPU Trend · Leistungsmonitor	GPU Trend · Monitor de desempenho	GPU Trend · パフォーマンス モニター	GPU Trend · 성능 모니터
 pin	置顶小窗 (Ctrl+M)	置頂小視窗 (Ctrl+M)	Pin compact view (Ctrl+M)	Fijar vista compacta (Ctrl+M)	Épingler la vue compacte (Ctrl+M)	Kompaktansicht anheften (Ctrl+M)	Fixar visualização compacta (Ctrl+M)	コンパクト表示を最前面に固定 (Ctrl+M)	작은 창을 맨 위에 고정 (Ctrl+M)
 expand	返回完整窗口 (Esc)	回到完整視窗 (Esc)	Restore full window (Esc)	Restaurar ventana (Esc)	Rétablir la fenêtre (Esc)	Fenster wiederherstellen (Esc)	Restaurar janela (Esc)	通常表示に戻す (Esc)	전체 창으로 돌아가기 (Esc)
+selectGpu	选择 GPU	選擇 GPU	Select GPU	Elegir GPU	Choisir un GPU	GPU auswählen	Selecionar GPU	GPU を選択	GPU 선택
 nextGpu	切换到下一张 GPU	切換至下一張 GPU	Next GPU	Siguiente GPU	GPU suivant	Nächste GPU	Próxima GPU	次の GPU	다음 GPU
 switchServer	切换服务器	切換伺服器	Switch server	Cambiar servidor	Changer de serveur	Server wechseln	Trocar servidor	サーバー切替	서버 전환
+advanced	高级设置	進階設定	Advanced settings	Ajustes avanzados	Paramètres avancés	Erweiterte Einstellungen	Configurações avançadas	詳細設定	고급 설정
 settings	连接设置	連線設定	Connection settings	Ajustes de conexión	Paramètres de connexion	Verbindungseinstellungen	Configurar conexão	接続設定	연결 설정
 pause	暂停	暫停	Pause	Pausar	Pause	Pausieren	Pausar	一時停止	일시 정지
 resume	继续	繼續	Resume	Reanudar	Reprendre	Fortsetzen	Retomar	再開	재개
@@ -130,6 +132,10 @@ idle	空闲	閒置	Idle	Inactiva	Inactif	Leerlauf	Ociosa	アイドル	유휴
 noCompute	暂无计算负载	目前無運算負載	No compute load	Sin carga de cálculo	Aucune charge de calcul	Keine Rechenlast	Sem carga de cálculo	演算負荷なし	연산 부하 없음
 users	用户占用	使用者用量	User usage	Usuarios	Utilisateurs	Benutzer	Usuários	ユーザー別	사용자별
 processes	实验进程	實驗程序	Processes	Procesos	Processus	Prozesse	Processos	実験プロセス	실험 프로세스
+all	全部	全部	All	Todo	Tout	Alle	Todos	すべて	전체
+clearSearch	清空搜索	清除搜尋	Clear search	Borrar búsqueda	Effacer la recherche	Suche löschen	Limpar pesquisa	検索をクリア	검색 지우기
+resetFilters	清除筛选	清除篩選	Clear filters	Quitar filtros	Effacer les filtres	Filter löschen	Limpar filtros	絞り込みを解除	필터 지우기
+noGpuJobs	GPU {0} 上没有可见的实验进程	GPU {0} 上沒有可見的實驗程序	No visible jobs on GPU {0}	No hay procesos visibles en la GPU {0}	Aucun processus visible sur le GPU {0}	Keine sichtbaren Prozesse auf GPU {0}	Nenhum processo visível na GPU {0}	GPU {0} に表示可能なプロセスはありません	GPU {0}에 표시할 프로세스가 없습니다
 findUser	搜索用户	搜尋使用者	Find user	Buscar usuario	Chercher un nom	Nutzer suchen	Buscar usuário	ユーザー検索	사용자 검색
 findJob	搜索进程	搜尋程序	Find process	Buscar proceso	Chercher un PID	Prozess suchen	Buscar processo	プロセス検索	프로세스 검색
 findUserHint	按用户名搜索	依使用者名稱搜尋	Search by username	Buscar por nombre de usuario	Rechercher par nom d’utilisateur	Nach Benutzername suchen	Pesquisar por nome de usuário	ユーザー名で検索	사용자 이름으로 검색
